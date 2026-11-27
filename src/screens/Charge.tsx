@@ -7,7 +7,12 @@ import { Btn, C, Card, Field, Row, T, money, num } from '../ui';
 import { sync } from '../sync';
 
 export default function Charge({ nav, cart }: { nav: Nav; cart: Cart }) {
-  const t = totals(cart.lines);
+  // items saved without a price: the price they sold for is typed here
+  const [typed, setTyped] = useState<Record<string, string>>({});
+  const unpriced = cart.lines.filter((l) => !l.min);
+  const lines = cart.lines.map((l) => (l.min ? l : { ...l, ask: num(typed[l.itemId] ?? ''), min: num(typed[l.itemId] ?? '') }));
+  const missing = lines.some((l) => !l.min);
+  const t = totals(lines);
   const [price, setPrice] = useState<'ask' | 'min' | 'other'>('ask');
   const [otherPrice, setOtherPrice] = useState('');
   const [got, setGot] = useState<number | 'exact' | 'other'>('exact');
@@ -18,12 +23,12 @@ export default function Charge({ nav, cart }: { nav: Nav; cart: Cart }) {
   const agreed = price === 'ask' ? t.ask : price === 'min' ? t.min : num(otherPrice);
   const received = got === 'exact' ? agreed : got === 'other' ? num(otherGot) : got;
   const back = received - agreed;
-  const priceOk = cart.lines.length > 0 && agreed >= t.min && agreed > 0;
+  const priceOk = lines.length > 0 && !missing && agreed >= t.min && agreed > 0;
 
   const done = (method: Sale['method']) => {
     if (saved.current) return; // a double tap must not record the sale twice
     saved.current = true;
-    saveSale({ id: newId(), at: Date.now(), lines: cart.lines, agreed, method, received: method === 'cash' ? received : agreed, change: method === 'cash' && back > 0 ? change : 'returned' });
+    saveSale({ id: newId(), at: Date.now(), lines, agreed, method, received: method === 'cash' ? received : agreed, change: method === 'cash' && back > 0 ? change : 'returned' });
     cart.clear();
     nav.home();
     sync();
@@ -40,6 +45,11 @@ export default function Charge({ nav, cart }: { nav: Nav; cart: Cart }) {
           </Row>
         ))}
       </Card>
+      {unpriced.map((l) => (
+        <Row key={l.itemId}>
+          <Field label={`Price of one ${l.name}`} keyboardType="number-pad" value={typed[l.itemId] ?? ''} onChangeText={(v) => setTyped({ ...typed, [l.itemId]: v })} />
+        </Row>
+      ))}
       <T size={14} color={C.muted}>Agreed price</T>
       <Row>
         <Btn style={{ flex: 1 }} kind={price === 'ask' ? 'on' : 'plain'} label={`${money(t.ask)} asked`} onPress={() => setPrice('ask')} />
@@ -47,7 +57,7 @@ export default function Charge({ nav, cart }: { nav: Nav; cart: Cart }) {
         <Btn kind={price === 'other' ? 'on' : 'plain'} label="Other" onPress={() => setPrice('other')} />
       </Row>
       {price === 'other' && <Row><Field label="Price" keyboardType="number-pad" value={otherPrice} onChangeText={setOtherPrice} /></Row>}
-      {!priceOk && cart.lines.length > 0 && <T color={C.red}>The price cannot be below {money(t.min)}.</T>}
+      {!priceOk && lines.length > 0 && <T color={C.red}>{missing ? 'Enter the missing price.' : `The price cannot be below ${money(t.min)}.`}</T>}
       <T size={14} color={C.muted}>Money received (cash)</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {(['exact', 100, 200, 500, 1000, 'other'] as const).map((v) => (

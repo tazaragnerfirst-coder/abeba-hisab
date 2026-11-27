@@ -45,7 +45,7 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
         {list.length === 0 && <Btn label={tab === 'flower' ? 'Add your first flower' : 'Add your first supply'} onPress={() => nav.go({ name: 'item', kind: tab })} style={{ margin: 6, flex: 1 }} />}
         {list.map((i) => (
           <View key={i.id} style={{ width: '50%', padding: 6 }}>
-            <Pressable accessibilityRole="button" onPress={() => (i.price ? cart.add([toLine(i, markup)]) : nav.go({ name: 'item', kind: i.kind, id: i.id }))}>
+            <Pressable accessibilityRole="button" onPress={() => cart.add([toLine(i, markup)])} onLongPress={() => nav.go({ name: 'item', kind: i.kind, id: i.id })}>
               <Card style={{ padding: 8, borderWidth: 2, borderColor: inCart(i.id) ? C.orange : C.card }}>
                 {tab === 'flower' && (i.photo
                   ? <Image source={{ uri: i.photo }} style={{ width: '100%', aspectRatio: 1, borderRadius: 22 }} />
@@ -53,8 +53,8 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
                 <View style={{ paddingHorizontal: 8, paddingTop: 6 }}>
                   <T color={C.muted}>{i.name}{inCart(i.id) ? `  × ${inCart(i.id)}` : ''}</T>
                   <Row style={{ justifyContent: 'space-between' }}>
-                    <T size={24} bold>{money(askPrice(i, markup))}</T>
-                    <T size={13} color={C.muted}>min {money(i.price)}</T>
+                    <T size={i.price ? 24 : 18} bold>{i.price ? money(askPrice(i, markup)) : 'No price'}</T>
+                    {i.price > 0 && <T size={13} color={C.muted}>min {money(i.price)}</T>}
                   </Row>
                   <T size={12} color={i.qty <= 0 ? C.red : C.muted}>{i.qty} left{i.unit ? ` · ${i.unit}` : ''}</T>
                 </View>
@@ -67,7 +67,7 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
         <Card style={{ marginHorizontal: 20, marginBottom: 8, flexDirection: 'row', alignItems: 'center', padding: 10, paddingLeft: 20 }}>
           <View style={{ flex: 1 }}>
             <T size={24} bold>{money(t.ask)} birr</T>
-            <T size={13} color={C.muted}>min {money(t.min)} · {describe(cart.lines)}</T>
+            <T size={13} color={C.muted}>{cart.lines.some((l) => !l.min) ? 'Enter price at Charge' : `min ${money(t.min)}`} · {describe(cart.lines)}</T>
           </View>
           <Btn kind="main" label="Charge" onPress={() => nav.go({ name: 'charge' })} />
         </Card>

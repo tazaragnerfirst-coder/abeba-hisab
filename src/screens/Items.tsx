@@ -24,7 +24,7 @@ export function List({ nav, kind }: { nav: Nav; kind: Kind }) {
               <T size={17} bold>{i.name}</T>
               <T size={13} color={C.muted}>{i.kind === 'asset' ? `${i.qty} · ${i.condition ?? 'OK'}` : i.kind === 'shower' ? 'Per person' : `${i.qty} left`}</T>
             </View>
-            {i.kind !== 'asset' && <T size={17} bold>{money(i.price)}</T>}
+            {i.kind !== 'asset' && <T size={17} bold>{i.price ? money(i.price) : 'No price'}</T>}
           </Card>
         </Pressable>
       ))}
@@ -62,7 +62,7 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
 
   const save = () => {
     if (!name.trim()) return Alert.alert('Enter a name');
-    if (hasPrice && !num(price)) return Alert.alert('Enter a price');
+    if ((kind === 'shower' || kind === 'extra') && !num(price)) return Alert.alert('Enter a price');
     const now = id ? get('items', id) : undefined; // latest stock, in case it changed while open
     put('items', { id: id ?? newId(), kind, name: name.trim(), price: num(price), qty: now && qty === String(old!.qty) ? now.qty : num(qty), sold: now?.sold ?? 0, unit: unit.trim() || undefined, photo, condition: kind === 'asset' ? condition : undefined, since: kind === 'asset' ? now?.since ?? Date.now() : undefined });
     sync();
@@ -89,14 +89,14 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
       )}
       <Row><Field label="Name" value={name} onChangeText={setName} /></Row>
       <Row>
-        {hasPrice && <Field label={kind === 'flower' || kind === 'supply' ? 'Minimum price' : 'Price'} keyboardType="number-pad" value={price} onChangeText={setPrice} />}
+        {hasPrice && <Field label={kind === 'flower' || kind === 'supply' ? 'Minimum price (optional)' : 'Price'} keyboardType="number-pad" value={price} onChangeText={setPrice} />}
         {hasQty && <Field label="Quantity" keyboardType="number-pad" value={qty} onChangeText={setQty} />}
       </Row>
       {kind === 'supply' && <Row><Field label="Unit (sack, large bag...)" value={unit} onChangeText={setUnit} /></Row>}
       {(kind === 'flower' || kind === 'supply') && (
         <Card style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <T color={C.muted}>Asking price (+{settings().markup}%)</T>
-          <T size={28} bold>{money(askPrice({ kind, price: num(price) }, settings().markup))}</T>
+          <T size={28} bold>{num(price) ? money(askPrice({ kind, price: num(price) }, settings().markup)) : '—'}</T>
         </Card>
       )}
       {kind === 'asset' && <Row>{(['OK', 'Damaged', 'Missing'] as const).map((c) => <Btn key={c} style={{ flex: 1 }} label={c} kind={condition === c ? 'on' : 'plain'} onPress={() => setCondition(c)} />)}</Row>}
