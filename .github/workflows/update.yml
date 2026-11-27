@@ -1,0 +1,19 @@
+name: Send update
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['App.tsx', 'src/**', 'config.json']
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - if: env.EXPO_TOKEN != ''
+        run: npx --yes eas-cli@latest update --channel production --environment production --message "$(git log -1 --pretty=%s)" --non-interactive

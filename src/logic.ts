@@ -1,0 +1,57 @@
+// Pure money / date rules. No React Native imports, so it can be tested with node.
+export type Kind = 'flower' | 'supply' | 'shower' | 'extra' | 'asset';
+export type Item = { id: string; kind: Kind; name: string; price: number; qty: number; sold: number; unit?: string; photo?: string; condition?: 'OK' | 'Damaged' | 'Missing'; since?: number; deleted?: boolean };
+export type Line = { itemId: string; name: string; qty: number; ask: number; min: number };
+export type Sale = { id: string; at: number; lines: Line[]; agreed: number; received: number; change: 'returned' | 'left' | 'forgot'; method: 'cash' | 'telebirr'; returnedAt?: number; cancelledAt?: number };
+export type Move = { id: string; at: number; itemId: string; name: string; type: 'in' | 'damaged'; qty: number };
+export type Settings = { id: string; markup: number; lowAt: number };
+
+/** price = the lowest price. Flowers and supplies are asked higher, rounded up to 10. */
+export const askPrice = (item: Pick<Item, 'kind' | 'price'>, markup: number) =>
+  item.kind === 'flower' || item.kind === 'supply' ? Math.ceil((item.price * (100 + markup)) / 100 / 10) * 10 : item.price;
+
+export const totals = (lines: Line[]) => ({
+  ask: lines.reduce((s, l) => s + l.ask * l.qty, 0),
+  min: lines.reduce((s, l) => s + l.min * l.qty, 0),
+});
+export const changeOf = (s: Pick<Sale, 'agreed' | 'received' | 'method'>) => (s.method === 'cash' ? Math.max(0, s.received - s.agreed) : 0);
+export const describe = (lines: Line[]) => lines.map((l) => (l.qty > 1 ? `${l.name} x${l.qty}` : l.name)).join(' + ');
+
+// ---- Ethiopian calendar and clock ----
+export const MONTHS = ['Meskerem', 'Tikimt', 'Hidar', 'Tahsas', 'Tir', 'Yekatit', 'Megabit', 'Miazia', 'Ginbot', 'Sene', 'Hamle', 'Nehase', 'Pagume'];
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export type EthDate = { year: number; month: number; day: number };
+export function ethDate(at: number): EthDate {
+  const d = new Date(at);
+  const days = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  const jdn = days + 2440588;
+  const r = (jdn - 1723856) % 1461;
+  const n = (r % 365) + 365 * Math.floor(r / 1460);
+  return {
+    year: 4 * Math.floor((jdn - 1723856) / 1461) + Math.floor(r / 365) - Math.floor(r / 1460),
+    month: Math.floor(n / 30) + 1,
+    day: (n % 30) + 1,
+  };
+}
+export const dayKey = (at: number) => { const e = ethDate(at); return `${e.year}-${e.month}-${e.day}`; };
+export const dateText = (at: number) => { const e = ethDate(at); return `${WEEKDAYS[new Date(at).getDay()]}, ${MONTHS[e.month - 1]} ${e.day}, ${e.year}`; };
+export function timeText(at: number) {
+  const d = new Date(at);
+  const h = d.getHours();
+  const part = h >= 6 && h < 12 ? 'morning' : h >= 12 && h < 18 ? 'day' : h >= 18 ? 'evening' : 'night';
+  return `${((h + 6) % 12) || 12}:${String(d.getMinutes()).padStart(2, '0')} ${part}`;
+}
+
+// ---- Day summary ----
+export function summary(sales: Sale[], key: string, float: number) {
+  const live = sales.filter((s) => !s.cancelledAt);
+  const today = live.filter((s) => dayKey(s.at) === key);
+  const sum = (list: Sale[], f: (s: Sale) => number) => list.reduce((a, s) => a + f(s), 0);
+  const total = sum(today, (s) => s.agreed);
+  const extra = sum(today, (s) => Math.max(0, s.agreed - totals(s.lines).min));
+  const left = sum(today, (s) => (s.change === 'left' ? changeOf(s) : 0));
+  const forgot = sum(today, (s) => (s.change === 'forgot' ? changeOf(s) : 0));
+  const returned = sum(live.filter((s) => s.change === 'forgot' && s.returnedAt && dayKey(s.returnedAt) === key), changeOf);
+  const telebirr = sum(today.filter((s) => s.method === 'telebirr'), (s) => s.agreed);
+  return { count: today.length, total, extra, left, forgot, returned, telebirr, float, cash: float + total - telebirr + left + forgot - returned };
+}

@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Abeba Hisab",
+    "slug": "abeba-hisab",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.bytaza.abebahisab"
+    },
+    "plugins": [
+      "expo-sqlite",
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Take a photo of a flower.",
+          "photosPermission": "Choose a flower photo.",
+          "microphonePermission": false
+        }
+      ]
+    ]
+  }
+}

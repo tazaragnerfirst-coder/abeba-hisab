@@ -1,0 +1,104 @@
+import { useEffect, useState } from 'react';
+import { AppState, BackHandler, KeyboardAvoidingView, Pressable, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { Figtree_400Regular, Figtree_700Bold, useFonts } from '@expo-google-fonts/figtree';
+import NetInfo from '@react-native-community/netinfo';
+import * as Updates from 'expo-updates';
+import { StatusBar } from 'expo-status-bar';
+import { Line } from './src/logic';
+import { Cart, Nav, Route } from './src/nav';
+import { sync } from './src/sync';
+import { C, Icon, T } from './src/ui';
+import Sale from './src/screens/Sale';
+import Charge from './src/screens/Charge';
+import Today from './src/screens/Today';
+import History from './src/screens/History';
+import Manage, { Settings } from './src/screens/Manage';
+import { Edit, List } from './src/screens/Items';
+import Count from './src/screens/Count';
+
+/** Downloads a new version quietly; it is used the next time the app opens. */
+async function fetchUpdate() {
+  if (__DEV__ || !Updates.isEnabled) return;
+  try {
+    if ((await Updates.checkForUpdateAsync()).isAvailable) await Updates.fetchUpdateAsync();
+  } catch { /* no internet: try again later */ }
+}
+
+export default function App() {
+  const [fontsLoaded, fontError] = useFonts({ Figtree_400Regular, Figtree_700Bold });
+  const [stack, setStack] = useState<Route[]>([{ name: 'sale' }]);
+  const [lines, setLines] = useState<Line[]>([]);
+  const route = stack[stack.length - 1];
+
+  const nav: Nav = {
+    go: (r) => setStack((s) => (r.name === 'sale' || r.name === 'today' || r.name === 'manage' ? [r] : [...s, r])),
+    back: () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : [{ name: 'sale' }])),
+    home: () => setStack([{ name: 'sale' }]),
+  };
+  const cart: Cart = {
+    lines,
+    add: (more) => setLines((old) => more.reduce((list, l) => (list.some((x) => x.itemId === l.itemId) ? list.map((x) => (x.itemId === l.itemId ? { ...x, qty: x.qty + l.qty } : x)) : [...list, l]), old)),
+    remove: (id) => setLines((old) => old.flatMap((x) => (x.itemId !== id ? [x] : x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : []))),
+    clear: () => setLines([]),
+  };
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (stack.length === 1 && route.name === 'sale') return false;
+      nav.back();
+      return true;
+    });
+    return () => sub.remove();
+  });
+
+  useEffect(() => {
+    const net = NetInfo.addEventListener((s) => { if (s.isConnected) { sync(); fetchUpdate(); } });
+    const app = AppState.addEventListener('change', (s) => { if (s === 'active') sync(); });
+    const timer = setInterval(sync, 5 * 60 * 1000);
+    return () => { net(); app.remove(); clearInterval(timer); };
+  }, []);
+
+  if (!fontsLoaded && !fontError) return null;
+
+  const screen = () => {
+    switch (route.name) {
+      case 'sale': return <Sale nav={nav} cart={cart} />;
+      case 'charge': return <Charge nav={nav} cart={cart} />;
+      case 'today': return <Today nav={nav} />;
+      case 'history': return <History nav={nav} />;
+      case 'manage': return <Manage nav={nav} />;
+      case 'settings': return <Settings nav={nav} />;
+      case 'list': return <List key={route.kind} nav={nav} kind={route.kind} />;
+      case 'item': return <Edit key={route.id ?? 'new'} nav={nav} kind={route.kind} id={route.id} />;
+      case 'count': return <Count nav={nav} tab={route.tab} />;
+    }
+  };
+  const tabs = route.name === 'sale' || route.name === 'today' || route.name === 'manage';
+  const tab = (name: 'today' | 'manage', label: string) => (
+    <Pressable accessibilityRole="tab" onPress={() => nav.go({ name })} style={{ width: 90, alignItems: 'center', padding: 8 }}>
+      <Icon name={name} color={route.name === name ? C.orangeText : C.ink} />
+      <T size={13} bold={route.name === name} color={route.name === name ? C.orangeText : C.muted}>{label}</T>
+    </Pressable>
+  );
+
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+        <StatusBar style="dark" />
+        <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+          <View style={{ flex: 1 }}>{screen()}</View>
+          {tabs && (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingVertical: 8 }}>
+              {tab('today', 'Today')}
+              <Pressable accessibilityRole="button" accessibilityLabel="New sale" onPress={nav.home} style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="plus" size={30} color="#FFFFFF" />
+              </Pressable>
+              {tab('manage', 'Manage')}
+            </View>
+          )}
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}
