@@ -5,7 +5,8 @@ import { Figtree_400Regular, Figtree_700Bold, useFonts } from '@expo-google-font
 import NetInfo from '@react-native-community/netinfo';
 import * as Updates from 'expo-updates';
 import { StatusBar } from 'expo-status-bar';
-import { Line } from './src/logic';
+import { Bills, NO_BILLS, addLines, dropBill, removeOne } from './src/bills';
+import { getMeta, newId, setMeta } from './src/db';
 import { Cart, Nav, Route } from './src/nav';
 import { sync } from './src/sync';
 import { C, Icon, T } from './src/ui';
@@ -30,7 +31,9 @@ async function fetchUpdate() {
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({ Figtree_400Regular, Figtree_700Bold });
   const [stack, setStack] = useState<Route[]>([{ name: 'sale' }]);
-  const [lines, setLines] = useState<Line[]>([]);
+  // open bills stay on the phone, so closing the app does not lose them
+  const [bills, setBills] = useState<Bills>(() => { try { return JSON.parse(getMeta('bills') ?? '') as Bills; } catch { return NO_BILLS; } });
+  useEffect(() => { setMeta('bills', JSON.stringify(bills)); }, [bills]);
   const route = stack[stack.length - 1];
 
   const nav: Nav = {
@@ -39,10 +42,11 @@ export default function App() {
     home: () => setStack([{ name: 'sale' }]),
   };
   const cart: Cart = {
-    lines,
-    add: (more) => setLines((old) => more.reduce((list, l) => (list.some((x) => x.itemId === l.itemId) ? list.map((x) => (x.itemId === l.itemId ? { ...x, qty: x.qty + l.qty } : x)) : [...list, l]), old)),
-    remove: (id) => setLines((old) => old.flatMap((x) => (x.itemId !== id ? [x] : x.qty > 1 ? [{ ...x, qty: x.qty - 1 }] : []))),
-    clear: () => setLines([]),
+    ...bills,
+    add: (lines, own) => { const id = newId(); setBills((b) => addLines(b, lines, id, own)); },
+    removeOne: (billId, itemId) => setBills((b) => removeOne(b, billId, itemId)),
+    drop: (billId) => setBills((b) => dropBill(b, billId)),
+    select: (billId) => setBills((b) => ({ ...b, active: billId, pinned: billId !== null })),
   };
 
   useEffect(() => {
@@ -66,7 +70,7 @@ export default function App() {
   const screen = () => {
     switch (route.name) {
       case 'sale': return <Sale nav={nav} cart={cart} />;
-      case 'charge': return <Charge nav={nav} cart={cart} />;
+      case 'charge': return <Charge key={route.id} nav={nav} cart={cart} id={route.id} />;
       case 'today': return <Today nav={nav} />;
       case 'history': return <History nav={nav} />;
       case 'manage': return <Manage nav={nav} />;

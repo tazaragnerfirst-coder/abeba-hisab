@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { all, floatFor, put, useData } from '../db';
+import Calculator from '../calculator';
+import { all, floatFor, getMeta, put, useData } from '../db';
 import { changeOf, dayKey, summary, timeText } from '../logic';
 import { Nav } from '../nav';
 import { dayReport, lowStock, share, sms } from '../report';
@@ -18,11 +19,14 @@ export default function Today({ nav }: { nav: Nav }) {
   const owed = sales.filter((x) => !x.cancelledAt && x.change === 'forgot' && !x.returnedAt);
   const recent = sales.filter((x) => dayKey(x.at) === key).sort((a, b) => b.at - a.at).slice(0, 5);
   const low = lowStock();
+  let open = 0;
+  try { open = JSON.parse(getMeta('bills') ?? '').list.length; } catch { /* none yet */ }
   const rows: [string, number][] = [['Sales', s.total], ['Extra above minimum', s.extra], ['Change left by customers', s.left], ['Forgotten change', s.forgot], ['Returned to customers', s.returned], ['Telebirr', s.telebirr]];
 
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 14 }}>
-      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Today</T><Row><Btn label="History" onPress={() => nav.go({ name: 'history' })} /><NoteButton onPress={() => nav.go({ name: 'notes' })} /></Row></Row>
+      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Today</T><Row><Btn label="History" onPress={() => nav.go({ name: 'history' })} /><Calculator /><NoteButton onPress={() => nav.go({ name: 'notes' })} /></Row></Row>
+      {open > 0 && <Btn label={`${open} bill(s) not charged yet`} onPress={nav.home} />}
       <Card>
         <T size={14} color={C.muted}>Cash you should have</T>
         <T size={40} bold>{money(s.cash)} birr</T>

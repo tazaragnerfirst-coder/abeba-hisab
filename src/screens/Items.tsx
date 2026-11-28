@@ -15,6 +15,7 @@ export function List({ nav, kind }: { nav: Nav; kind: Kind }) {
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>{TITLE[kind]}</T><Btn label="Back" onPress={nav.back} /></Row>
+      <Btn kind="main" label="+ Add" onPress={() => nav.go({ name: 'item', kind })} />
       {list.map((i) => (
         <Pressable key={i.id} accessibilityRole="button" onPress={() => nav.go({ name: 'item', kind: i.kind, id: i.id })}>
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
@@ -27,7 +28,6 @@ export function List({ nav, kind }: { nav: Nav; kind: Kind }) {
           </Card>
         </Pressable>
       ))}
-      <Btn kind="main" label="+ Add" onPress={() => nav.go({ name: 'item', kind })} />
       {kind === 'asset' && <Btn label="Count assets" onPress={() => nav.go({ name: 'count', tab: 'asset' })} />}
     </ScrollView>
   );

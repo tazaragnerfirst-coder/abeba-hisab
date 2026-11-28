@@ -6,11 +6,12 @@ import { Cart, Nav } from '../nav';
 import { Btn, C, Card, Field, Row, T, money, num } from '../ui';
 import { sync } from '../sync';
 
-export default function Charge({ nav, cart }: { nav: Nav; cart: Cart }) {
+export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: string }) {
+  const bill = cart.list.find((b) => b.id === id)?.lines ?? [];
   // items saved without a price: the price they sold for is typed here
   const [typed, setTyped] = useState<Record<string, string>>({});
-  const unpriced = cart.lines.filter((l) => !l.min);
-  const lines = cart.lines.map((l) => (l.min ? l : { ...l, ask: num(typed[l.itemId] ?? ''), min: num(typed[l.itemId] ?? '') }));
+  const unpriced = bill.filter((l) => !l.min);
+  const lines = bill.map((l) => (l.min ? l : { ...l, ask: num(typed[l.itemId] ?? ''), min: num(typed[l.itemId] ?? '') }));
   const missing = lines.some((l) => !l.min);
   const t = totals(lines);
   const [price, setPrice] = useState<'ask' | 'min' | 'other'>('ask');
@@ -29,7 +30,7 @@ export default function Charge({ nav, cart }: { nav: Nav; cart: Cart }) {
     if (saved.current) return; // a double tap must not record the sale twice
     saved.current = true;
     saveSale({ id: newId(), at: Date.now(), lines, agreed, method, received: method === 'cash' ? received : agreed, change: method === 'cash' && back > 0 ? change : 'returned' });
-    cart.clear();
+    cart.drop(id);
     nav.home();
     sync();
   };
@@ -38,10 +39,10 @@ export default function Charge({ nav, cart }: { nav: Nav; cart: Cart }) {
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Charge</T><Btn label="Back" onPress={nav.back} /></Row>
       <Card style={{ paddingVertical: 8 }}>
-        {cart.lines.map((l) => (
+        {bill.map((l) => (
           <Row key={l.itemId} style={{ justifyContent: 'space-between' }}>
             <T>{l.name} × {l.qty}</T>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Remove one ${l.name}`} onPress={() => cart.remove(l.itemId)} style={{ padding: 12 }}><T size={22} bold color={C.red}>−</T></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Remove one ${l.name}`} onPress={() => cart.removeOne(id, l.itemId)} style={{ padding: 12 }}><T size={22} bold color={C.red}>−</T></Pressable>
           </Row>
         ))}
       </Card>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
+import Calculator from '../calculator';
 import { all, items, newId, put, useData } from '../db';
 import { dateText } from '../logic';
 import { Nav } from '../nav';
@@ -10,6 +11,7 @@ export default function Count({ nav, tab: first }: { nav: Nav; tab: 'sale' | 'as
   useData();
   const [tab, setTab] = useState(first);
   const [counted, setCounted] = useState<Record<string, string>>({});
+  const [focus, setFocus] = useState<string>(); // the item whose box the calculator fills
   const list = items().filter((i) => (tab === 'asset' ? i.kind === 'asset' : i.kind === 'flower' || i.kind === 'supply' || (i.kind === 'extra' && i.price > 0)));
   const history = all('counts').filter((c) => c.kind === tab).sort((a, b) => b.at - a.at).slice(0, 5);
 
@@ -26,7 +28,8 @@ export default function Count({ nav, tab: first }: { nav: Nav; tab: 'sale' | 'as
 
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
-      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Stock count</T><Btn label="Back" onPress={nav.back} /></Row>
+      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Stock count</T><Row><Calculator use={list.some((i) => i.id === focus) ? (n) => setCounted((c) => ({ ...c, [focus!]: String(n) })) : undefined} /><Btn label="Back" onPress={nav.back} /></Row></Row>
+      <T size={13} color={C.muted}>{list.find((i) => i.id === focus) ? `Calculator result goes to: ${list.find((i) => i.id === focus)!.name}` : 'Tap a Counted box, then the calculator, to fill it.'}</T>
       <Row>
         <Btn style={{ flex: 1 }} label="For sale" kind={tab === 'sale' ? 'on' : 'plain'} onPress={() => { setTab('sale'); setCounted({}); }} />
         <Btn style={{ flex: 1 }} label="Shop assets" kind={tab === 'asset' ? 'on' : 'plain'} onPress={() => { setTab('asset'); setCounted({}); }} />
@@ -39,7 +42,7 @@ export default function Count({ nav, tab: first }: { nav: Nav; tab: 'sale' | 'as
               <T size={17} bold>{i.name}</T>
               <T size={13} color={diff ? C.red : C.muted}>Expected {i.qty}{diff === null ? '' : diff === 0 ? ' · matches' : diff < 0 ? ` · ${-diff} missing` : ` · ${diff} more`}</T>
             </View>
-            <Field label="Counted" keyboardType="number-pad" value={counted[i.id] ?? ''} onChangeText={(v) => setCounted({ ...counted, [i.id]: v })} />
+            <Field label="Counted" onFocus={() => setFocus(i.id)} keyboardType="number-pad" value={counted[i.id] ?? ''} onChangeText={(v) => setCounted({ ...counted, [i.id]: v })} />
           </Card>
         );
       })}
