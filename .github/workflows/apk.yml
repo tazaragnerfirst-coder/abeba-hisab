@@ -18,8 +18,21 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npx expo prebuild --platform android --no-install
-      # Signed with the template's fixed debug key, so a new APK installs over the old one and keeps the data.
-      - run: cd android && ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      # Signed with the shop's own permanent key (repository secrets), so a new APK installs over the old one.
+      - name: Build signed APK
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE" && test -n "$PASSWORD" || { echo "Signing secrets are missing"; exit 1; }
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/abeba.keystore"
+          cd android
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
+            -Pandroid.injected.signing.store.file="$RUNNER_TEMP/abeba.keystore" \
+            -Pandroid.injected.signing.store.password="$PASSWORD" \
+            -Pandroid.injected.signing.key.alias=abeba \
+            -Pandroid.injected.signing.key.password="$PASSWORD"
+          "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep "O=byTaza"
       - run: cp android/app/build/outputs/apk/release/app-release.apk abeba-hisab.apk
       - name: Publish download link
         env: { GH_TOKEN: '${{ github.token }}' }
