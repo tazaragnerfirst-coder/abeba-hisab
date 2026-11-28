@@ -25,7 +25,6 @@ export default function Manage({ nav }: { nav: Nav }) {
     ['Stock count', 'Check what is on the shelf', { name: 'count', tab: 'sale' }],
     ['Shop assets', 'Things in your care', { name: 'list', kind: 'asset' }],
     ['Damaged', 'Dried and broken items with photos', { name: 'damaged' }],
-    ['Notes', 'Write or photograph anything', { name: 'notes' }],
     ['Settings', 'Asking price, backup', { name: 'settings' }],
   ];
   return (

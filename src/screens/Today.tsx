@@ -5,7 +5,7 @@ import { changeOf, dayKey, summary, timeText } from '../logic';
 import { Nav } from '../nav';
 import { dayReport, lowStock, share, sms } from '../report';
 import { sync } from '../sync';
-import { Btn, C, Card, Field, Row, T, confirm, money, num } from '../ui';
+import { Btn, C, Card, Field, NoteButton, Row, T, confirm, money, num } from '../ui';
 import SaleRow from './SaleRow';
 
 export default function Today({ nav }: { nav: Nav }) {
@@ -22,7 +22,7 @@ export default function Today({ nav }: { nav: Nav }) {
 
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 14 }}>
-      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Today</T><Btn label="History" onPress={() => nav.go({ name: 'history' })} /></Row>
+      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Today</T><Row><Btn label="History" onPress={() => nav.go({ name: 'history' })} /><NoteButton onPress={() => nav.go({ name: 'notes' })} /></Row></Row>
       <Card>
         <T size={14} color={C.muted}>Cash you should have</T>
         <T size={40} bold>{money(s.cash)} birr</T>

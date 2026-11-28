@@ -3,7 +3,7 @@ import { Image, Modal, Pressable, ScrollView, View } from 'react-native';
 import { items, settings, useData } from '../db';
 import { Item, Line, askPrice, dateText, describe, totals } from '../logic';
 import { Cart, Nav } from '../nav';
-import { Btn, C, Card, Icon, Row, T, money } from '../ui';
+import { Btn, C, Card, Icon, NoteButton, Row, T, money } from '../ui';
 
 const toLine = (i: Item, markup: number, qty = 1): Line => ({ itemId: i.id, name: i.name, qty, ask: askPrice(i, markup), min: i.price });
 
@@ -20,10 +20,13 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 12 }}>
-        <T size={14} color={C.muted}>{dateText(Date.now())}</T>
-        <T size={26} bold>New sale</T>
-      </View>
+      <Row style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 12, justifyContent: 'space-between' }}>
+        <View>
+          <T size={14} color={C.muted}>{dateText(Date.now())}</T>
+          <T size={26} bold>New sale</T>
+        </View>
+        <NoteButton onPress={() => nav.go({ name: 'notes' })} />
+      </Row>
       <Pressable accessibilityRole="button" onPress={() => (wash.price ? setShower(true) : nav.go({ name: 'item', kind: 'shower', id: 'shower' }))} style={{ marginHorizontal: 20 }}>
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 }}>
           <Icon name="drop" />

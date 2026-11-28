@@ -34,6 +34,7 @@ export const confirm = (title: string, yes: () => void) => Alert.alert(title, un
 const PATHS = {
   drop: 'M12 3c3.5 4.5 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 2.5-6.5 6-11z',
   plus: 'M12 4v16M4 12h16',
+  note: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7',
   today: 'M9 3h6a6 6 0 0 1 6 6v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6V9a6 6 0 0 1 6-6zM7 14l3-3 3 2 4-4',
   manage: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
 };
@@ -41,7 +42,15 @@ export const Icon = ({ name, size = 28, color = C.ink }: { name: keyof typeof PA
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><Path d={PATHS[name]} /></Svg>
 );
 
+export const NoteButton = ({ onPress }: { onPress: () => void }) => (
+  <Pressable accessibilityRole="button" accessibilityLabel="Notes" onPress={onPress}
+    style={({ pressed }) => [s.round, pressed && { opacity: 0.5 }]}>
+    <Icon name="note" size={24} />
+  </Pressable>
+);
+
 const s = StyleSheet.create({
+  round: { width: 48, height: 48, borderRadius: 24, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
   card: { backgroundColor: C.card, borderRadius: 28, padding: 18, elevation: 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   btn: { minHeight: 52, borderRadius: 26, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
