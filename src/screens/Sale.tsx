@@ -47,7 +47,7 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
           <View key={i.id} style={{ width: '50%', padding: 6 }}>
             <Pressable accessibilityRole="button" onPress={() => cart.add([toLine(i, markup)])} onLongPress={() => nav.go({ name: 'item', kind: i.kind, id: i.id })}>
               <Card style={{ padding: 8, borderWidth: 2, borderColor: inCart(i.id) ? C.orange : C.card }}>
-                {tab === 'flower' && (i.photo
+                {(i.photo
                   ? <Image source={{ uri: i.photo }} style={{ width: '100%', aspectRatio: 1, borderRadius: 22 }} />
                   : <View style={{ width: '100%', aspectRatio: 1, borderRadius: 22, backgroundColor: '#E8E8EC', alignItems: 'center', justifyContent: 'center' }}><T color={C.muted}>No photo</T></View>)}
                 <View style={{ paddingHorizontal: 8, paddingTop: 6 }}>

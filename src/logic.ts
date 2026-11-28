@@ -3,7 +3,8 @@ export type Kind = 'flower' | 'supply' | 'shower' | 'extra' | 'asset';
 export type Item = { id: string; kind: Kind; name: string; price: number; qty: number; sold: number; unit?: string; photo?: string; condition?: 'OK' | 'Damaged' | 'Missing'; since?: number; deleted?: boolean };
 export type Line = { itemId: string; name: string; qty: number; ask: number; min: number };
 export type Sale = { id: string; at: number; lines: Line[]; agreed: number; received: number; change: 'returned' | 'left' | 'forgot'; method: 'cash' | 'telebirr'; returnedAt?: number; cancelledAt?: number };
-export type Move = { id: string; at: number; itemId: string; name: string; type: 'in' | 'damaged'; qty: number };
+export type Move = { id: string; at: number; itemId: string; name: string; type: 'in' | 'damaged'; qty: number; photo?: string; note?: string };
+export type Note = { id: string; at: number; text: string; photo?: string; deleted?: boolean };
 export type Settings = { id: string; markup: number; lowAt: number };
 
 /** price = the lowest price. Flowers and supplies are asked higher, rounded up to 10. */

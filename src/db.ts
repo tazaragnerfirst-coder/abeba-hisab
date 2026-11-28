@@ -1,9 +1,9 @@
 // All data lives on the phone (SQLite). Every change is saved at once and marked "dirty" until it reaches the cloud.
 import * as SQLite from 'expo-sqlite';
 import { useSyncExternalStore } from 'react';
-import { Item, Line, Move, Sale, Settings, dayKey } from './logic';
+import { Item, Line, Move, Note, Sale, Settings, dayKey } from './logic';
 
-type Colls = { items: Item; sales: Sale; moves: Move; days: { id: string; float: number }; counts: { id: string; at: number; kind: string; rows: { name: string; expected: number; counted: number; condition?: string }[] }; settings: Settings };
+type Colls = { items: Item; sales: Sale; moves: Move; notes: Note; days: { id: string; float: number }; counts: { id: string; at: number; kind: string; rows: { name: string; expected: number; counted: number; condition?: string }[] }; settings: Settings };
 export type Coll = keyof Colls;
 
 const db = SQLite.openDatabaseSync('abeba.db');
@@ -51,9 +51,9 @@ export function cancelSale(id: string) {
   db.withTransactionSync(() => { write('sales', { ...s, cancelledAt: Date.now() }); moveStock(s.lines, -1); });
   emit();
 }
-export function stockMove(item: Item, type: Move['type'], qty: number) {
+export function stockMove(item: Item, type: Move['type'], qty: number, extra: Pick<Move, 'photo' | 'note'> = {}) {
   db.withTransactionSync(() => {
-    write('moves', { id: newId(), at: Date.now(), itemId: item.id, name: item.name, type, qty });
+    write('moves', { id: newId(), at: Date.now(), itemId: item.id, name: item.name, type, qty, ...extra });
     write('items', { ...item, qty: item.qty + (type === 'in' ? qty : -qty) });
   });
   emit();

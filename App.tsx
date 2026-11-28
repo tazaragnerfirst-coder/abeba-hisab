@@ -16,6 +16,8 @@ import History from './src/screens/History';
 import Manage, { Settings } from './src/screens/Manage';
 import { Edit, List } from './src/screens/Items';
 import Count from './src/screens/Count';
+import Damaged from './src/screens/Damaged';
+import { NoteEdit, Notes } from './src/screens/Notes';
 
 /** Downloads a new version quietly; it is used the next time the app opens. */
 async function fetchUpdate() {
@@ -71,6 +73,9 @@ export default function App() {
       case 'settings': return <Settings nav={nav} />;
       case 'list': return <List key={route.kind} nav={nav} kind={route.kind} />;
       case 'item': return <Edit key={route.id ?? 'new'} nav={nav} kind={route.kind} id={route.id} />;
+      case 'notes': return <Notes nav={nav} />;
+      case 'note': return <NoteEdit key={route.id ?? 'new'} nav={nav} id={route.id} />;
+      case 'damaged': return <Damaged nav={nav} />;
       case 'count': return <Count nav={nav} tab={route.tab} />;
     }
   };

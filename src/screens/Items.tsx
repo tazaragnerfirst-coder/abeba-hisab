@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { get, items, newId, put, settings, stockMove, useData } from '../db';
 import { Item, Kind, askPrice } from '../logic';
 import { Nav } from '../nav';
+import Photo from '../photo';
 import { sync } from '../sync';
 import { Btn, C, Card, Field, Row, T, confirm, money, num } from '../ui';
 
@@ -44,21 +43,11 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
   const [photo, setPhoto] = useState(old?.photo);
   const [condition, setCondition] = useState<NonNullable<Item['condition']>>(old?.condition ?? 'OK');
   const [moved, setMoved] = useState('');
+  const [damage, setDamage] = useState(false);
+  const [damagePhoto, setDamagePhoto] = useState<string>();
+  const [reason, setReason] = useState('');
   const hasPrice = kind !== 'asset';
   const hasQty = kind !== 'shower';
-
-  const pick = async (camera: boolean) => {
-    try {
-      if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) return;
-      const options = { mediaTypes: ['images' as const], allowsEditing: true, aspect: [1, 1] as [number, number] };
-      const r = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
-      if (r.canceled) return;
-      // small copy, kept inside the record so that it is backed up with it
-      const image = await ImageManipulator.manipulate(r.assets[0].uri).resize({ width: 480 }).renderAsync();
-      const out = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.6, base64: true });
-      setPhoto(`data:image/jpeg;base64,${out.base64}`);
-    } catch (e) { Alert.alert('Photo failed', String(e)); }
-  };
 
   const save = () => {
     if (!name.trim()) return Alert.alert('Enter a name');
@@ -71,7 +60,8 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
   const move = (type: 'in' | 'damaged') => {
     const item = get('items', id!)!;
     if (!num(moved)) return Alert.alert('Enter how many');
-    stockMove(item, type, num(moved));
+    if (type === 'damaged' && num(moved) > item.qty) return Alert.alert(`Only ${item.qty} left`);
+    stockMove(item, type, num(moved), type === 'damaged' ? { photo: damagePhoto, note: reason.trim() || undefined } : {});
     setQty(String(get('items', id!)!.qty));
     setMoved('');
     sync();
@@ -81,12 +71,7 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>{old ? 'Edit' : 'Add'}</T><Btn label="Back" onPress={nav.back} /></Row>
-      {kind === 'flower' && (
-        <View style={{ gap: 8 }}>
-          {photo && <Image source={{ uri: photo }} style={{ width: '100%', aspectRatio: 1, borderRadius: 28 }} />}
-          <Row><Btn style={{ flex: 1 }} label="Take photo" onPress={() => pick(true)} /><Btn style={{ flex: 1 }} label="From gallery" onPress={() => pick(false)} /></Row>
-        </View>
-      )}
+      {(kind === 'flower' || kind === 'supply') && <Photo value={photo} onChange={setPhoto} square />}
       <Row><Field label="Name" value={name} onChangeText={setName} /></Row>
       <Row>
         {hasPrice && <Field label={kind === 'flower' || kind === 'supply' ? 'Minimum price (optional)' : 'Price'} keyboardType="number-pad" value={price} onChangeText={setPrice} />}
@@ -104,7 +89,14 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
       {old && (kind === 'flower' || kind === 'supply' || kind === 'extra') && (
         <View style={{ gap: 8, marginTop: 8 }}>
           <Row><Field label="How many?" keyboardType="number-pad" value={moved} onChangeText={setMoved} /></Row>
-          <Row><Btn style={{ flex: 1 }} label="New stock in" onPress={() => move('in')} /><Btn style={{ flex: 1 }} label="Dried / damaged" onPress={() => move('damaged')} /></Row>
+          <Row><Btn style={{ flex: 1 }} label="New stock in" onPress={() => move('in')} /><Btn style={{ flex: 1 }} label="Dried / damaged" kind={damage ? 'on' : 'plain'} onPress={() => setDamage(!damage)} /></Row>
+          {damage && (
+            <View style={{ gap: 8 }}>
+              <Photo value={damagePhoto} onChange={setDamagePhoto} width={800} />
+              <Row><Field label="Reason (optional)" value={reason} onChangeText={setReason} /></Row>
+              <Btn kind="main" label="Save damaged" onPress={() => move('damaged')} />
+            </View>
+          )}
         </View>
       )}
       {old && old.id !== 'shower' && <Btn label="Delete" onPress={() => confirm(`Delete ${old.name}?`, () => { put('items', { ...get('items', old.id)!, deleted: true }); sync(); nav.back(); })} />}

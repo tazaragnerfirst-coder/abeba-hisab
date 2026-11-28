@@ -40,7 +40,7 @@ export async function restore() {
   const auth = { Authorization: `Bearer ${await token()}` };
   let page = '';
   do {
-    const r = await call(`${base()}?pageSize=100${page ? `&pageToken=${page}` : ''}`, { headers: auth });
+    const r = await call(`${base()}?pageSize=20${page ? `&pageToken=${page}` : ''}`, { headers: auth });
     const rows: Row[] = (r.documents ?? []).map((d: any) => {
       const [coll, id] = d.name.split('/').pop().split('__');
       return { coll: coll as Coll, id, json: d.fields.j.stringValue, updatedAt: Number(d.fields.u.integerValue) };
