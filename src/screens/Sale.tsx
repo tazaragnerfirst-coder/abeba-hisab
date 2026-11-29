@@ -4,7 +4,7 @@ import Calculator from '../calculator';
 import { items, settings, useData } from '../db';
 import { Item, Line, askPrice, dateText, describe, lineOf as toLine, totals } from '../logic';
 import { Cart, Nav } from '../nav';
-import { Btn, C, Card, NoteButton, Round, Row, Sheet, T, confirm, money } from '../ui';
+import { Btn, C, Card, Icon, NoteButton, Round, Row, Sheet, T, confirm, money } from '../ui';
 
 export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
   useData();
@@ -34,9 +34,22 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
         </View>
         <Row><Calculator /><NoteButton onPress={() => nav.go({ name: 'notes' })} /></Row>
       </Row>
-      <Row style={{ paddingHorizontal: 20 }}>
-        <Btn label="Shower" style={{ flex: 1 }} onPress={() => (wash.price ? setSheet('shower') : nav.go({ name: 'item', kind: 'shower', id: 'shower' }))} />
-        <Btn label="Extras" style={{ flex: 1 }} onPress={() => (extras.length ? setSheet('extras') : nav.go({ name: 'list', kind: 'extra' }))} />
+      <Row style={{ marginHorizontal: 20, alignItems: 'stretch' }}>
+        <Pressable accessibilityRole="button" onPress={() => (wash.price ? setSheet('shower') : nav.go({ name: 'item', kind: 'shower', id: 'shower' }))} style={{ flex: 1 }}>
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 }}>
+            <Icon name="drop" />
+            <View style={{ flex: 1 }}>
+              <T size={17} bold>Shower</T>
+              <T size={14} color={C.muted}>{wash.price ? `${money(wash.price)} birr` : 'Tap to set the price'}</T>
+            </View>
+            <Icon name="plus" size={22} />
+          </Card>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={() => (extras.length ? setSheet('extras') : nav.go({ name: 'list', kind: 'extra' }))}>
+          <Card style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 16 }}>
+            <T size={14} bold>Extras</T>
+          </Card>
+        </Pressable>
       </Row>
       <Row style={{ paddingHorizontal: 24, gap: 24 }}>
         {(['flower', 'supply'] as const).map((k) => (
