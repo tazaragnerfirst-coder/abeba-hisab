@@ -98,7 +98,7 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 4, padding: 8, borderRadius: 34 }}>
           <Pressable accessibilityRole="button" accessibilityLabel="Show all bills" onPress={() => setSheet('bills')} style={{ flex: 1, paddingHorizontal: 12, minHeight: 54, justifyContent: 'center' }}>
             <T size={shown ? 24 : 17} bold>{shown ? `${amount(shown.lines)} birr` : 'New customer'}</T>
-            <T size={13} color={C.muted} lines={1}>{shown ? `Bill ${cart.list.indexOf(shown) + 1} of ${cart.list.length} ▴ ${describe(shown.lines)}` : `Tap an item · ${cart.list.length} open ▴`}</T>
+            <T size={13} color={C.muted} lines={1}>{shown ? `${shown.tag || `Bill ${cart.list.indexOf(shown) + 1} of ${cart.list.length}`} ▴ ${describe(shown.lines)}` : `Tap an item · ${cart.list.length} open ▴`}</T>
           </Pressable>
           {shown && <Btn kind="main" label="Charge" onPress={() => charge(shown.id)} style={{ paddingHorizontal: 26 }} />}
         </Card>
@@ -112,7 +112,7 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
             {cart.list.map((b, n) => (
               <Card key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderWidth: 2, borderColor: b.id === shown?.id ? C.ink : C.card }}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Add items to bill ${n + 1}`} onPress={() => { setFresh(false); cart.select(b.id); close(); }} style={{ flex: 1, paddingHorizontal: 6, minHeight: 48 }}>
-                  <T size={13} color={C.muted}>Bill {n + 1} · {describe(b.lines)}</T>
+                  <T size={13} color={C.muted}>{b.tag || `Bill ${n + 1}`} · {describe(b.lines)}</T>
                   <T size={22} bold>{amount(b.lines)}</T>
                 </Pressable>
                 <Btn label="✕" onPress={() => confirm('Remove this bill?', () => cart.drop(b.id))} style={{ minHeight: 44 }} />

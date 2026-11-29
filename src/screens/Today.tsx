@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import Calculator from '../calculator';
 import { all, floatFor, getMeta, put, useData } from '../db';
-import { changeOf, dateText, dayKey, describe, summary, timeText } from '../logic';
+import { changeOf, dateText, dayKey, describe, figures, howPaid, summary, timeText } from '../logic';
 import { Nav } from '../nav';
 import { Cut, Entry, Paper } from '../receipt';
 import { dayReport, lowStock, share, sms } from '../report';
@@ -17,6 +17,8 @@ export default function Today({ nav }: { nav: Nav }) {
   const s = summary(sales, key, floatFor(now));
   const [float, setFloat] = useState<string | null>(null);
   const owed = sales.filter((x) => !x.cancelledAt && x.change === 'forgot' && !x.returnedAt);
+  const unpaid = sales.filter((x) => !x.cancelledAt && x.short && !x.shortPaidAt);
+  const brief = figures(s).filter(([k]) => k.startsWith('Sales') || ['Telebirr', 'Change left by customers', 'Short (not paid)'].includes(k));
   const recent = sales.filter((x) => dayKey(x.at) === key).sort((a, b) => b.at - a.at).slice(0, 3);
   const low = lowStock();
   let open = 0;
@@ -40,7 +42,7 @@ export default function Today({ nav }: { nav: Nav }) {
       <Card>
         <T size={14}>Cash you should have</T>
         <T size={42} bold>{money(s.cash)} <T size={18}>birr</T></T>
-        <T size={13} color={C.muted}>Starting change {money(s.float)}</T>
+        {s.float > 0 && <T size={13} color={C.muted}>Starting change {money(s.float)}</T>}
         <Row style={{ justifyContent: 'space-between', marginTop: 12 }}>
           {quick.map(([icon, label, press]) => (
             <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={press} style={({ pressed }) => [{ alignItems: 'center', gap: 6, minWidth: 56 }, pressed && { opacity: 0.5 }]}>
@@ -65,10 +67,19 @@ export default function Today({ nav }: { nav: Nav }) {
         </Row>
       ))}
 
+      {unpaid.length > 0 && <T size={16} bold>Not paid yet</T>}
+      {unpaid.map((x) => (
+        <Row key={x.id} style={{ justifyContent: 'space-between' }}>
+          <View style={{ flex: 1 }}>
+            <T bold color={C.red}>{money(x.short!)} birr</T>
+            <T size={12} color={C.muted}>{x.tag || describe(x.lines)} · {dateText(x.at)}, {timeText(x.at)}</T>
+          </View>
+          <Btn label="Paid" onPress={() => confirm(`Did they pay the ${money(x.short!)} birr in cash?`, () => { put('sales', { ...x, shortPaidAt: Date.now() }); sync(); })} />
+        </Row>
+      ))}
+
       <Paper>
-        <Entry label={`Sales (${s.count})`} value={money(s.total)} />
-        <Entry label="Telebirr" value={money(s.telebirr)} />
-        <Entry label="Change left by customers" value={money(s.left)} />
+        {brief.length ? brief.map(([k, v]) => <Entry key={k} label={k} value={money(v)} />) : <Entry label="No sales yet" value="" />}
         <Cut />
         <Pressable accessibilityRole="button" onPress={() => nav.go({ name: 'report' })} style={{ height: 44, alignItems: 'center', justifyContent: 'center' }}>
           <T bold color={C.orangeText}>View all ›</T>
@@ -85,7 +96,7 @@ export default function Today({ nav }: { nav: Nav }) {
               </View>
               <View style={{ flex: 1 }}>
                 <T bold lines={1}>{describe(x.lines)}</T>
-                <T size={12} color={x.cancelledAt ? C.red : C.muted}>{timeText(x.at)} · {x.cancelledAt ? 'Cancelled' : x.method === 'cash' ? 'Cash' : 'Telebirr'}</T>
+                <T size={12} color={x.cancelledAt ? C.red : C.muted}>{timeText(x.at)} · {howPaid(x)}</T>
               </View>
               <T bold style={x.cancelledAt ? { textDecorationLine: 'line-through' } : undefined}>{money(x.agreed)}</T>
             </Card>

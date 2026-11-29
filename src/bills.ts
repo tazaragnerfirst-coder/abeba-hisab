@@ -1,7 +1,8 @@
 // Each customer has an own open bill. Rules are pure so they can be tested.
 import type { Line } from './logic';
 
-export type Bill = { id: string; lines: Line[] };
+/** tag = the worker's own mark for the customer, e.g. "red shirt". */
+export type Bill = { id: string; lines: Line[]; tag?: string };
 /** active = the bill that item taps go into; pinned = the worker chose it with "Add here". */
 export type Bills = { list: Bill[]; active: string | null; pinned: boolean };
 export const NO_BILLS: Bills = { list: [], active: null, pinned: false };
@@ -18,6 +19,8 @@ export function addLines(b: Bills, lines: Line[], newId: string, own = false): B
 /** Adds to one chosen bill, e.g. from the Charge page. */
 export const addTo = (b: Bills, billId: string, lines: Line[]): Bills =>
   ({ ...b, list: b.list.map((x) => (x.id === billId ? { ...x, lines: merge(x.lines, lines) } : x)) });
+export const setTag = (b: Bills, billId: string, tag: string): Bills =>
+  ({ ...b, list: b.list.map((x) => (x.id === billId ? { ...x, tag } : x)) });
 export const dropBill = (b: Bills, id: string): Bills =>
   ({ list: b.list.filter((x) => x.id !== id), active: b.active === id ? null : b.active, pinned: b.active === id ? false : b.pinned });
 export function removeOne(b: Bills, billId: string, itemId: string): Bills {

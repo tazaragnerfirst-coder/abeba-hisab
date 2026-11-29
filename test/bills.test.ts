@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { NO_BILLS, addLines, addTo, removeOne } from '../src/bills.ts';
 import { calculate, press } from '../src/calc.ts';
-import { cashOptions } from '../src/logic.ts';
+import { cashOptions, dayKey, figures, summary, type Sale } from '../src/logic.ts';
 
 const line = (itemId: string, qty = 1) => ({ itemId, name: itemId, qty, ask: 10, min: 10 });
 
@@ -42,4 +42,15 @@ test('adding from the Charge page and cash amounts', () => {
   assert.deepEqual(cashOptions(0), []);
   assert.equal(press('4×6+3', '='), '27');
   assert.equal(press('3−9', '='), '3−9');
+});
+test('short payment is not in the drawer until paid, and zero figures are hidden', () => {
+  const now = Date.now();
+  const sale: Sale = { id: '1', at: now, lines: [line('shower', 10)], agreed: 100, received: 80, change: 'returned', method: 'cash', short: 20 };
+  let s = summary([sale], dayKey(now), 0);
+  assert.equal(s.cash, 80);
+  assert.deepEqual(figures(s).map(([k]) => k), ['Sales (1)', 'Short (not paid)']);
+  s = summary([{ ...sale, shortPaidAt: now }], dayKey(now), 0);
+  assert.equal(s.cash, 100);
+  const nextDay = now + 86400000;
+  assert.equal(summary([{ ...sale, shortPaidAt: nextDay }], dayKey(nextDay), 0).cash, 20);
 });

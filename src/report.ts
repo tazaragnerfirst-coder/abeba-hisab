@@ -1,6 +1,6 @@
 import { Linking, Share } from 'react-native';
 import { all, floatFor, items, settings } from './db';
-import { changeOf, dateText, dayKey, summary, timeText } from './logic';
+import { changeOf, dateText, dayKey, figures, summary, timeText } from './logic';
 import { money } from './ui';
 
 export const lowStock = () => items().filter((i) => (i.kind === 'flower' || i.kind === 'supply' || (i.kind === 'extra' && i.price > 0)) && i.qty <= settings().lowAt);
@@ -12,17 +12,13 @@ export function dayReport(now = Date.now()) {
   const moves = all('moves').filter((m) => dayKey(m.at) === key);
   const cancelled = sales.filter((x) => x.cancelledAt && dayKey(x.cancelledAt) === key);
   const owed = sales.filter((x) => !x.cancelledAt && x.change === 'forgot' && !x.returnedAt);
+  const unpaid = sales.filter((x) => !x.cancelledAt && x.short && !x.shortPaidAt);
   return [
     `Report: ${dateText(now)} (${timeText(now)})`,
-    `Sales (${s.count}): ${money(s.total)} birr`,
-    `Extra above minimum: ${money(s.extra)}`,
-    `Change left by customers: ${money(s.left)}`,
-    `Forgotten change today: ${money(s.forgot)}`,
-    `Returned to customers: ${money(s.returned)}`,
-    `Telebirr: ${money(s.telebirr)}`,
-    `Starting change: ${money(s.float)}`,
+    ...figures(s).map(([k, v]) => `${k}: ${money(v)}`),
     `CASH IN HAND: ${money(s.cash)} birr`,
     owed.length ? `Still owed to customers: ${money(owed.reduce((a, x) => a + changeOf(x), 0))}` : '',
+    ...unpaid.map((x) => `Not paid: ${money(x.short!)}${x.tag ? ` - ${x.tag}` : ''} (${dateText(x.at)}, ${timeText(x.at)})`),
     ...cancelled.map((x) => `Cancelled: ${money(x.agreed)} (${timeText(x.at)})`),
     ...moves.map((m) => `${m.type === 'in' ? 'New stock' : 'Dried/damaged'}: ${m.name} ${m.qty}`),
     lowStock().length ? `Running low: ${lowStock().map((i) => `${i.name} (${i.qty})`).join(', ')}` : '',

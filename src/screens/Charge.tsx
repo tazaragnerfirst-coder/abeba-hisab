@@ -3,7 +3,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { items, newId, saveSale, settings, useData } from '../db';
 import { Sale, askPrice, cashOptions, lineOf, totals } from '../logic';
 import { Cart, Nav } from '../nav';
-import { Btn, C, Card, Field, Round, Row, Sheet, T, money, num } from '../ui';
+import { Btn, C, Card, Field, Round, Row, Sheet, T, confirm, money, num } from '../ui';
 import { sync } from '../sync';
 
 export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: string }) {
@@ -34,10 +34,14 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   const back = received - agreed;
   const priceOk = lines.length > 0 && !missing && agreed >= t.min && agreed > 0;
 
-  const done = (method: Sale['method']) => {
+  const tag = cart.list.find((b) => b.id === id)?.tag ?? '';
+  // a short payment can be recorded only after the received amount is typed
+  const canShort = priceOk && back < 0 && picked === 'other' && otherGot.trim() !== '';
+
+  const done = (method: Sale['method'], short = 0) => {
     if (saved.current) return; // a double tap must not record the sale twice
     saved.current = true;
-    saveSale({ id: newId(), at: Date.now(), lines, agreed, method, received: method === 'cash' ? received : agreed, change: method === 'cash' && back > 0 ? change : 'returned' });
+    saveSale({ id: newId(), at: Date.now(), lines, agreed, method, received: method === 'cash' ? received : agreed, change: method === 'cash' && back > 0 ? change : 'returned', short: short || undefined, tag: tag.trim() || undefined });
     cart.drop(id);
     nav.home();
     sync();
@@ -46,6 +50,7 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Charge</T><Btn label="Back" onPress={nav.back} /></Row>
+      {bill.length > 0 && <Row><Field label="Who is it? (optional)" placeholder="Red shirt" value={tag} onChangeText={(v) => cart.setTag(id, v)} maxLength={30} /></Row>}
       <Card style={{ paddingVertical: 10, paddingHorizontal: 14, gap: 8 }}>
         {bill.map((l, n) => (
           <Row key={l.itemId} style={{ gap: 8 }}>
@@ -110,6 +115,7 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
           <Btn style={{ flex: 1 }} kind={change === 'forgot' ? 'on' : 'plain'} label="Forgot it" onPress={() => setChange(change === 'forgot' ? 'returned' : 'forgot')} />
         </Row>
       )}
+      {canShort && <Btn kind="on" label={`Accept as short · ${money(-back)}`} onPress={() => confirm(`Record ${money(-back)} birr as not paid?`, () => done('cash', -back))} />}
       <Btn kind="main" label="Done · Cash" disabled={!priceOk || back < 0} onPress={() => done('cash')} />
       <Btn label="Done · Telebirr" disabled={!priceOk} onPress={() => done('telebirr')} />
     </ScrollView>

@@ -2,7 +2,7 @@
 export type Kind = 'flower' | 'supply' | 'shower' | 'extra' | 'asset';
 export type Item = { id: string; kind: Kind; name: string; price: number; qty: number; sold: number; unit?: string; photo?: string; condition?: 'OK' | 'Damaged' | 'Missing'; since?: number; deleted?: boolean };
 export type Line = { itemId: string; name: string; qty: number; ask: number; min: number };
-export type Sale = { id: string; at: number; lines: Line[]; agreed: number; received: number; change: 'returned' | 'left' | 'forgot'; method: 'cash' | 'telebirr'; returnedAt?: number; cancelledAt?: number };
+export type Sale = { id: string; at: number; lines: Line[]; agreed: number; received: number; change: 'returned' | 'left' | 'forgot'; method: 'cash' | 'telebirr'; returnedAt?: number; cancelledAt?: number; short?: number; shortPaidAt?: number; tag?: string };
 export type Move = { id: string; at: number; itemId: string; name: string; type: 'in' | 'damaged'; qty: number; photo?: string; note?: string };
 export type Note = { id: string; at: number; text: string; photo?: string; deleted?: boolean };
 export type Settings = { id: string; markup: number; lowAt: number };
@@ -23,6 +23,13 @@ export const totals = (lines: Line[]) => ({
 });
 export const changeOf = (s: Pick<Sale, 'agreed' | 'received' | 'method'>) => (s.method === 'cash' ? Math.max(0, s.received - s.agreed) : 0);
 export const describe = (lines: Line[]) => lines.map((l) => (l.qty > 1 ? `${l.name} x${l.qty}` : l.name)).join(' + ');
+
+/** The day's figures for the screens and the report; empty (zero) ones are left out. */
+export function figures(s: ReturnType<typeof summary>): [string, number][] {
+  const rows: [string, number][] = [['Starting change', s.float], [`Sales (${s.count})`, s.total], ['Extra above minimum', s.extra], ['Change left by customers', s.left], ['Forgotten change', s.forgot], ['Returned to customers', s.returned], ['Telebirr', s.telebirr], ['Short (not paid)', s.short], ['Short paid back', s.shortPaid]];
+  return rows.filter(([, v]) => v !== 0);
+}
+export const howPaid = (s: Sale) => (s.cancelledAt ? 'Cancelled' : s.method === 'telebirr' ? 'Telebirr' : s.short ? `Cash · short ${s.short}${s.shortPaidAt ? ' (paid)' : ''}` : 'Cash') + (s.tag ? ` · ${s.tag}` : '');
 
 // ---- Ethiopian calendar and clock ----
 export const MONTHS = ['Meskerem', 'Tikimt', 'Hidar', 'Tahsas', 'Tir', 'Yekatit', 'Megabit', 'Miazia', 'Ginbot', 'Sene', 'Hamle', 'Nehase', 'Pagume'];
@@ -60,5 +67,8 @@ export function summary(sales: Sale[], key: string, float: number) {
   const forgot = sum(today, (s) => (s.change === 'forgot' ? changeOf(s) : 0));
   const returned = sum(live.filter((s) => s.change === 'forgot' && s.returnedAt && dayKey(s.returnedAt) === key), changeOf);
   const telebirr = sum(today.filter((s) => s.method === 'telebirr'), (s) => s.agreed);
-  return { count: today.length, total, extra, left, forgot, returned, telebirr, float, cash: float + total - telebirr + left + forgot - returned };
+  // paid less than agreed: not in the drawer until the customer brings it
+  const short = sum(today, (s) => s.short ?? 0);
+  const shortPaid = sum(live.filter((s) => s.shortPaidAt && dayKey(s.shortPaidAt) === key), (s) => s.short ?? 0);
+  return { count: today.length, total, extra, left, forgot, returned, telebirr, float, short, shortPaid, cash: float + total - telebirr + left + forgot - returned - short + shortPaid };
 }
