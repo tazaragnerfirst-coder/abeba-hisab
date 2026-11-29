@@ -16,6 +16,7 @@ export function calculate(expr: string): number | null {
 
 export function press(expr: string, key: string): string {
   if (key === 'C') return '';
+  if (key === '=') { const r = calculate(expr); return r === null || r < 0 ? expr : String(r); }
   if (key === '⌫') return expr.slice(0, -1);
   if ('+−×÷'.includes(key)) return expr ? expr.replace(/[+−×÷.]$/, '') + key : expr;
   const last = expr.split(/[+−×÷]/).pop()!;

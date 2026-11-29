@@ -11,6 +11,12 @@ export type Settings = { id: string; markup: number; lowAt: number };
 export const askPrice = (item: Pick<Item, 'kind' | 'price'>, markup: number) =>
   item.kind === 'flower' || item.kind === 'supply' ? Math.ceil((item.price * (100 + markup)) / 100 / 10) * 10 : item.price;
 
+export const lineOf = (i: Item, markup: number, qty = 1): Line => ({ itemId: i.id, name: i.name, qty, ask: askPrice(i, markup), min: i.price });
+
+/** Amounts a customer is likely to hand over: the bill rounded up to the next notes. */
+export const cashOptions = (bill: number) =>
+  bill > 0 ? [...new Set([50, 100, 200, 500, 1000].map((n) => Math.ceil(bill / n) * n))].filter((v) => v > bill).slice(0, 4) : [];
+
 export const totals = (lines: Line[]) => ({
   ask: lines.reduce((s, l) => s + l.ask * l.qty, 0),
   min: lines.reduce((s, l) => s + l.min * l.qty, 0),

@@ -1,23 +1,29 @@
 import { useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, View } from 'react-native';
+import { Image, Pressable, ScrollView, View } from 'react-native';
 import Calculator from '../calculator';
 import { items, settings, useData } from '../db';
-import { Item, Line, askPrice, dateText, describe, totals } from '../logic';
+import { Item, Line, askPrice, dateText, describe, lineOf as toLine, totals } from '../logic';
 import { Cart, Nav } from '../nav';
-import { Btn, C, Card, Icon, NoteButton, Row, T, confirm, money } from '../ui';
-
-const toLine = (i: Item, markup: number, qty = 1): Line => ({ itemId: i.id, name: i.name, qty, ask: askPrice(i, markup), min: i.price });
+import { Btn, C, Card, NoteButton, Round, Row, Sheet, T, confirm, money } from '../ui';
 
 export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
   useData();
   const [tab, setTab] = useState<'flower' | 'supply'>('flower');
-  const [shower, setShower] = useState(false);
+  const [sheet, setSheet] = useState<'shower' | 'extras' | 'bills' | null>(null);
+  const [fresh, setFresh] = useState(false); // "New customer" chosen, nothing tapped yet
   const all = items();
   const { markup } = settings();
   const wash = all.find((i) => i.id === 'shower')!;
   const list = all.filter((i) => i.kind === tab).sort((a, b) => b.sold - a.sold || a.name.localeCompare(b.name));
   const current = cart.list.find((b) => b.id === cart.active);
   const inCart = (id: string) => current?.lines.find((l) => l.itemId === id)?.qty ?? 0;
+  // the bottom bar shows the bill being filled, otherwise the latest one
+  const shown = fresh ? undefined : current ?? cart.list[cart.list.length - 1];
+  const extras = all.filter((i) => i.kind === 'extra' && i.price > 0);
+  const add = (lines: Line[], own?: boolean) => { setFresh(false); cart.add(lines, own); };
+  const amount = (lines: Line[]) => (lines.some((l) => !l.min) ? '?' : money(totals(lines).ask));
+  const charge = (id: string) => { setSheet(null); nav.go({ name: 'charge', id }); };
+  const close = () => setSheet(null);
 
   return (
     <View style={{ flex: 1 }}>
@@ -28,16 +34,10 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
         </View>
         <Row><Calculator /><NoteButton onPress={() => nav.go({ name: 'notes' })} /></Row>
       </Row>
-      <Pressable accessibilityRole="button" onPress={() => (wash.price ? setShower(true) : nav.go({ name: 'item', kind: 'shower', id: 'shower' }))} style={{ marginHorizontal: 20 }}>
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 }}>
-          <Icon name="drop" />
-          <View style={{ flex: 1 }}>
-            <T size={17} bold>Shower</T>
-            <T size={14} color={C.muted}>{wash.price ? `${money(wash.price)} birr` : 'Tap to set the price'}</T>
-          </View>
-          <Icon name="plus" size={22} />
-        </Card>
-      </Pressable>
+      <Row style={{ paddingHorizontal: 20 }}>
+        <Btn label="Shower" style={{ flex: 1 }} onPress={() => (wash.price ? setSheet('shower') : nav.go({ name: 'item', kind: 'shower', id: 'shower' }))} />
+        <Btn label="Extras" style={{ flex: 1 }} onPress={() => (extras.length ? setSheet('extras') : nav.go({ name: 'list', kind: 'extra' }))} />
+      </Row>
       <Row style={{ paddingHorizontal: 24, gap: 24 }}>
         {(['flower', 'supply'] as const).map((k) => (
           <Pressable key={k} accessibilityRole="tab" onPress={() => setTab(k)} style={{ paddingVertical: 14 }}>
@@ -49,23 +49,30 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
         {list.length === 0 && <Btn label={tab === 'flower' ? 'Add your first flower' : 'Add your first supply'} onPress={() => nav.go({ name: 'item', kind: tab })} style={{ margin: 6, flex: 1 }} />}
         {list.map((i) => (
           <View key={i.id} style={{ width: '50%', padding: 6 }}>
-            <Pressable accessibilityRole="button" onPress={() => cart.add([toLine(i, markup)])} onLongPress={() => nav.go({ name: 'item', kind: i.kind, id: i.id })}>
+            <Pressable accessibilityRole="button" onPress={() => add([toLine(i, markup)])} onLongPress={() => nav.go({ name: 'item', kind: i.kind, id: i.id })}>
               <Card style={{ padding: 8, borderWidth: 2, borderColor: inCart(i.id) ? C.orange : C.card }}>
                 {(i.photo
-                  ? <Image source={{ uri: i.photo }} style={{ width: '100%', aspectRatio: 1, borderRadius: 22 }} />
-                  : <View style={{ width: '100%', aspectRatio: 1, borderRadius: 22, backgroundColor: '#E8E8EC', alignItems: 'center', justifyContent: 'center' }}><T color={C.muted}>No photo</T></View>)}
+                  ? <Image source={{ uri: i.photo }} style={{ width: '100%', height: 84, borderRadius: 20 }} />
+                  : <View style={{ width: '100%', height: 84, borderRadius: 20, backgroundColor: '#E8E8EC', alignItems: 'center', justifyContent: 'center' }}><T color={C.muted}>No photo</T></View>)}
                 <View style={{ paddingHorizontal: 8, paddingTop: 6 }}>
-                  <T color={C.muted}>{i.name}</T>
+                  <Row style={{ justifyContent: 'space-between', gap: 4 }}>
+                    <T color={C.muted} lines={1} style={{ flexShrink: 1 }}>{i.name}</T>
+                    <T size={12} color={i.qty <= 0 ? C.red : C.muted}>{i.qty} left</T>
+                  </Row>
                   <Row style={{ justifyContent: 'space-between' }}>
                     <T size={i.price ? 24 : 18} bold>{i.price ? money(askPrice(i, markup)) : 'No price'}</T>
                     {i.price > 0 && <T size={13} color={C.muted}>min {money(i.price)}</T>}
                   </Row>
-                  <T size={12} color={i.qty <= 0 ? C.red : C.muted}>{i.qty} left{i.unit ? ` · ${i.unit}` : ''}</T>
-                  {inCart(i.id) > 0 && (
-                    <Row style={{ justifyContent: 'space-between', marginTop: 6 }}>
-                      <Btn label="−" onPress={() => cart.removeOne(current!.id, i.id)} style={{ minHeight: 44, minWidth: 48 }} />
-                      <T size={20} bold>{inCart(i.id)}</T>
-                      <Btn label="+" onPress={() => cart.add([toLine(i, markup)])} style={{ minHeight: 44, minWidth: 48 }} />
+                  {i.unit ? <T size={12} color={C.muted} lines={1}>{i.unit}</T> : null}
+                  {inCart(i.id) > 0 ? (
+                    <Row style={{ justifyContent: 'space-between', marginTop: 4, backgroundColor: C.ink, borderRadius: 26, padding: 2 }}>
+                      <Round dark sign="−" label={`Remove one ${i.name}`} onPress={() => cart.removeOne(current!.id, i.id)} />
+                      <T size={20} bold color="#FFFFFF">{inCart(i.id)}</T>
+                      <Round dark sign="+" label={`Add one ${i.name}`} onPress={() => add([toLine(i, markup)])} />
+                    </Row>
+                  ) : (
+                    <Row style={{ justifyContent: 'flex-end', marginTop: 4, padding: 2 }}>
+                      <Round sign="+" label={`Add ${i.name}`} onPress={() => add([toLine(i, markup)])} />
                     </Row>
                   )}
                 </View>
@@ -75,30 +82,59 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
         ))}
       </ScrollView>
       {cart.list.length > 0 && (
-        <View style={{ maxHeight: 210, paddingHorizontal: 20, gap: 6 }}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <T size={14} bold>Open bills ({cart.list.length})</T>
-            <Btn label="+ New customer" kind={cart.active ? 'plain' : 'on'} onPress={() => cart.select(null)} style={{ minHeight: 40 }} />
-          </Row>
-          <ScrollView contentContainerStyle={{ gap: 6, paddingBottom: 4 }}>
-            {[...cart.list].reverse().map((b) => (
-              <Card key={b.id} style={{ padding: 10, paddingLeft: 14, borderWidth: 2, borderColor: b.id === cart.active ? C.orange : C.card, gap: 6 }}>
-                <Row style={{ justifyContent: 'space-between' }}>
-                  <T size={13} color={C.muted} style={{ flex: 1 }}>{describe(b.lines)}</T>
-                  <T size={20} bold>{b.lines.some((l) => !l.min) ? '?' : money(totals(b.lines).ask)}</T>
-                </Row>
-                <Row>
-                  <Btn label="✕" onPress={() => confirm('Remove this bill?', () => cart.drop(b.id))} style={{ minHeight: 42 }} />
-                  <Btn label={b.id === cart.active ? 'Adding here' : 'Add here'} kind={b.id === cart.active ? 'on' : 'plain'} onPress={() => cart.select(b.id)} style={{ minHeight: 42, flex: 1 }} />
-                  <Btn label="Charge" kind="main" onPress={() => nav.go({ name: 'charge', id: b.id })} style={{ minHeight: 42, flex: 1 }} />
-                </Row>
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 4, padding: 8, borderRadius: 34 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Show all bills" onPress={() => setSheet('bills')} style={{ flex: 1, paddingHorizontal: 12, minHeight: 54, justifyContent: 'center' }}>
+            <T size={shown ? 24 : 17} bold>{shown ? `${amount(shown.lines)} birr` : 'New customer'}</T>
+            <T size={13} color={C.muted} lines={1}>{shown ? `Bill ${cart.list.indexOf(shown) + 1} of ${cart.list.length} ▴ ${describe(shown.lines)}` : `Tap an item · ${cart.list.length} open ▴`}</T>
+          </Pressable>
+          {shown && <Btn kind="main" label="Charge" onPress={() => charge(shown.id)} style={{ paddingHorizontal: 26 }} />}
+        </Card>
+      )}
+      {sheet === 'shower' && <Shower wash={wash} extras={extras} close={close} add={(lines) => add(lines, true)} />}
+      {sheet === 'extras' && <Extras extras={extras} close={close} add={(lines) => add(lines, true)} />}
+      {sheet === 'bills' && cart.list.length > 0 && (
+        <Sheet close={close}>
+          <Row style={{ justifyContent: 'space-between' }}><T size={20} bold>Open bills ({cart.list.length})</T><Btn label="Close" onPress={close} style={{ minHeight: 44 }} /></Row>
+          <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
+            {cart.list.map((b, n) => (
+              <Card key={b.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderWidth: 2, borderColor: b.id === shown?.id ? C.ink : C.card }}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Add items to bill ${n + 1}`} onPress={() => { setFresh(false); cart.select(b.id); close(); }} style={{ flex: 1, paddingHorizontal: 6, minHeight: 48 }}>
+                  <T size={13} color={C.muted}>Bill {n + 1} · {describe(b.lines)}</T>
+                  <T size={22} bold>{amount(b.lines)}</T>
+                </Pressable>
+                <Btn label="✕" onPress={() => confirm('Remove this bill?', () => cart.drop(b.id))} style={{ minHeight: 44 }} />
+                <Btn kind="main" label="Charge" onPress={() => charge(b.id)} style={{ minHeight: 48 }} />
               </Card>
             ))}
           </ScrollView>
-        </View>
+          <T size={13} color={C.muted}>Tap a bill to add items to it.</T>
+          <Btn label="+ New customer" onPress={() => { setFresh(true); cart.select(null); close(); }} />
+        </Sheet>
       )}
-      {shower && <Shower wash={wash} extras={all.filter((i) => i.kind === 'extra' && i.price > 0)} close={() => setShower(false)} add={(lines) => cart.add(lines, true)} />}
     </View>
+  );
+}
+
+/** Things bought without taking a shower, e.g. a body scrubber after paying. */
+function Extras({ extras, close, add }: { extras: Item[]; close: () => void; add: (l: Line[]) => void }) {
+  const [qty, setQty] = useState<Record<string, number>>({});
+  const lines = extras.filter((e) => qty[e.id] > 0).map((e) => toLine(e, 0, qty[e.id]));
+  const step = (id: string, by: number) => setQty((q) => ({ ...q, [id]: Math.max(0, (q[id] ?? 0) + by) }));
+  return (
+    <Sheet close={close}>
+      <T size={24} bold>Extras</T>
+      <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
+        {extras.map((e) => (
+          <Card key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, paddingLeft: 16 }}>
+            <View style={{ flex: 1 }}><T bold>{e.name}</T><T size={13} color={C.muted}>{money(e.price)} birr</T></View>
+            <Round sign="−" label={`Remove one ${e.name}`} onPress={() => step(e.id, -1)} />
+            <T size={18} bold style={{ minWidth: 24, textAlign: 'center' }}>{qty[e.id] ?? 0}</T>
+            <Round sign="+" label={`Add one ${e.name}`} onPress={() => step(e.id, 1)} />
+          </Card>
+        ))}
+      </ScrollView>
+      <Btn kind="main" disabled={!lines.length} label={`Add · ${money(totals(lines).ask)} birr`} onPress={() => { add(lines); close(); }} />
+    </Sheet>
   );
 }
 
@@ -118,9 +154,7 @@ function Shower({ wash, extras, close, add }: { wash: Item; extras: Item[]; clos
     close();
   };
   return (
-    <Modal transparent animationType="slide" onRequestClose={close}>
-      <Pressable accessibilityLabel="Close" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={close} />
-      <View style={{ maxHeight: '80%', backgroundColor: C.bg, borderTopLeftRadius: 34, borderTopRightRadius: 34, padding: 20, gap: 12 }}>
+    <Sheet close={close}>
         <Row style={{ justifyContent: 'space-between' }}><T size={24} bold>Shower</T><T>{money(wash.price)} per person</T></Row>
         <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 10 }}>
           {people.map((p, n) => (
@@ -137,7 +171,6 @@ function Shower({ wash, extras, close, add }: { wash: Item; extras: Item[]; clos
         </ScrollView>
         <Btn label="+ Add person" onPress={() => setPeople([...people, []])} />
         <Btn kind="main" label={`Add ${people.length} · ${money(total)} birr`} onPress={done} />
-      </View>
-    </Modal>
+    </Sheet>
   );
 }

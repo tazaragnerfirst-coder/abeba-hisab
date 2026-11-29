@@ -1,12 +1,12 @@
 import { ReactNode } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle, StyleProp } from 'react-native';
+import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle, StyleProp } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 export const C = { bg: '#F1F1F3', card: '#FFFFFF', soft: '#F8F8FA', ink: '#0D0D0F', muted: '#5F6370', line: '#D8D8DC', orange: '#F39230', orangeText: '#A85200', red: '#B3261E' };
 export const F = { regular: 'Figtree_400Regular', bold: 'Figtree_700Bold' };
 
-export function T({ children, size = 15, bold, color = C.ink, style }: { children: ReactNode; size?: number; bold?: boolean; color?: string; style?: any }) {
-  return <Text style={[{ fontSize: size, color, fontFamily: bold ? F.bold : F.regular }, style]}>{children}</Text>;
+export function T({ children, size = 15, bold, color = C.ink, style, lines }: { children: ReactNode; size?: number; bold?: boolean; color?: string; style?: any; lines?: number }) {
+  return <Text numberOfLines={lines} style={[{ fontSize: size, color, fontFamily: bold ? F.bold : F.regular }, style]}>{children}</Text>;
 }
 export const Card = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.card, style]}>{children}</View>;
 export const Row = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.row, style]}>{children}</View>;
@@ -16,6 +16,24 @@ export function Btn({ label, onPress, kind = 'plain', style, disabled }: { label
     <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
       style={({ pressed }) => [s.btn, kind === 'main' && s.main, kind === 'on' && s.on, (pressed || disabled) && { opacity: 0.5 }, style]}>
       <T bold={kind !== 'plain'} size={16} color={kind === 'on' ? '#FFFFFF' : C.ink}>{label}</T>
+    </Pressable>
+  );
+}
+/** Window that slides up from the bottom; tapping outside closes it. */
+export function Sheet({ close, children }: { close: () => void; children: ReactNode }) {
+  return (
+    <Modal transparent animationType="slide" onRequestClose={close}>
+      <Pressable accessibilityLabel="Close" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={close} />
+      <View style={{ maxHeight: '85%', backgroundColor: C.bg, borderTopLeftRadius: 34, borderTopRightRadius: 34, padding: 20, gap: 12 }}>{children}</View>
+    </Modal>
+  );
+}
+/** Round − or + button. */
+export function Round({ sign, label, onPress, dark }: { sign: '−' | '+'; label: string; onPress: () => void; dark?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={({ pressed }) => [{ width: 44, height: 44, borderRadius: 22, backgroundColor: dark ? C.ink : C.bg, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.5 }]}>
+      <T size={22} color={dark ? '#FFFFFF' : C.ink}>{sign}</T>
     </Pressable>
   );
 }

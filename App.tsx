@@ -5,7 +5,7 @@ import { Figtree_400Regular, Figtree_700Bold, useFonts } from '@expo-google-font
 import NetInfo from '@react-native-community/netinfo';
 import * as Updates from 'expo-updates';
 import { StatusBar } from 'expo-status-bar';
-import { Bills, NO_BILLS, addLines, dropBill, removeOne } from './src/bills';
+import { Bills, NO_BILLS, addLines, addTo, dropBill, removeOne } from './src/bills';
 import { getMeta, newId, setMeta } from './src/db';
 import { Cart, Nav, Route } from './src/nav';
 import { sync } from './src/sync';
@@ -44,6 +44,7 @@ export default function App() {
   const cart: Cart = {
     ...bills,
     add: (lines, own) => { const id = newId(); setBills((b) => addLines(b, lines, id, own)); },
+    addTo: (billId, lines) => setBills((b) => addTo(b, billId, lines)),
     removeOne: (billId, itemId) => setBills((b) => removeOne(b, billId, itemId)),
     drop: (billId) => setBills((b) => dropBill(b, billId)),
     select: (billId) => setBills((b) => ({ ...b, active: billId, pinned: billId !== null })),

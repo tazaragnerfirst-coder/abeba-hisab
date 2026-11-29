@@ -1,12 +1,18 @@
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { newId, saveSale } from '../db';
-import { Sale, totals } from '../logic';
+import { items, newId, saveSale, settings, useData } from '../db';
+import { Sale, askPrice, cashOptions, lineOf, totals } from '../logic';
 import { Cart, Nav } from '../nav';
-import { Btn, C, Card, Field, Row, T, money, num } from '../ui';
+import { Btn, C, Card, Field, Round, Row, Sheet, T, money, num } from '../ui';
 import { sync } from '../sync';
 
 export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: string }) {
+  useData();
+  const [adding, setAdding] = useState(false);
+  const { markup } = settings();
+  // everything that can still join this bill before it is paid
+  const choices = items().filter((i) => i.kind === 'shower' || i.kind === 'extra' ? i.price > 0 : i.kind !== 'asset')
+    .sort((a, b) => ['shower', 'extra', 'flower', 'supply'].indexOf(a.kind) - ['shower', 'extra', 'flower', 'supply'].indexOf(b.kind) || a.name.localeCompare(b.name));
   const bill = cart.list.find((b) => b.id === id)?.lines ?? [];
   // items saved without a price: the price they sold for is typed here
   const [typed, setTyped] = useState<Record<string, string>>({});
@@ -22,7 +28,9 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   const saved = useRef(false);
 
   const agreed = price === 'ask' ? t.ask : price === 'min' ? t.min : num(otherPrice);
-  const received = got === 'exact' ? agreed : got === 'other' ? num(otherGot) : got;
+  const options = cashOptions(agreed);
+  const picked = typeof got === 'number' && !options.includes(got) ? 'exact' : got; // the bill changed
+  const received = picked === 'exact' ? agreed : picked === 'other' ? num(otherGot) : picked;
   const back = received - agreed;
   const priceOk = lines.length > 0 && !missing && agreed >= t.min && agreed > 0;
 
@@ -38,14 +46,40 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Charge</T><Btn label="Back" onPress={nav.back} /></Row>
-      <Card style={{ paddingVertical: 8 }}>
-        {bill.map((l) => (
-          <Row key={l.itemId} style={{ justifyContent: 'space-between' }}>
-            <T>{l.name} × {l.qty}</T>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Remove one ${l.name}`} onPress={() => cart.removeOne(id, l.itemId)} style={{ padding: 12 }}><T size={22} bold color={C.red}>−</T></Pressable>
+      <Card style={{ paddingVertical: 10, paddingHorizontal: 14, gap: 8 }}>
+        {bill.map((l, n) => (
+          <Row key={l.itemId} style={{ gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              <T bold>{l.name}</T>
+              <T size={13} color={C.muted}>{l.qty} × {lines[n].ask ? money(lines[n].ask) : '?'}</T>
+            </View>
+            <T size={16} bold>{lines[n].ask ? money(lines[n].ask * l.qty) : '?'}</T>
+            <Round sign="−" label={`Remove one ${l.name}`} onPress={() => cart.removeOne(id, l.itemId)} />
+            <Round sign="+" label={`Add one ${l.name}`} onPress={() => cart.addTo(id, [{ ...l, qty: 1 }])} />
           </Row>
         ))}
+        {bill.length > 0 && <Btn label="+ Add item" onPress={() => setAdding(true)} style={{ minHeight: 44, backgroundColor: '#FFF1E2', borderColor: '#FFF1E2' }} />}
       </Card>
+      {adding && (
+        <Sheet close={() => setAdding(false)}>
+          <T size={24} bold>Add item</T>
+          <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8 }}>
+            {choices.map((i) => {
+              const have = bill.find((l) => l.itemId === i.id)?.qty;
+              return (
+                <Pressable key={i.id} accessibilityRole="button" onPress={() => cart.addTo(id, [lineOf(i, markup)])}>
+                  <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14 }}>
+                    <View style={{ flex: 1 }}><T bold>{i.name}</T><T size={13} color={C.muted}>{i.price ? `${money(askPrice(i, markup))} birr` : 'No price'}</T></View>
+                    {have ? <T bold color={C.orangeText}>× {have}</T> : null}
+                    <T size={22}>+</T>
+                  </Card>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+          <Btn kind="on" label="Done" onPress={() => setAdding(false)} />
+        </Sheet>
+      )}
       {unpriced.map((l) => (
         <Row key={l.itemId}>
           <Field label={`Price of one ${l.name}`} keyboardType="number-pad" value={typed[l.itemId] ?? ''} onChangeText={(v) => setTyped({ ...typed, [l.itemId]: v })} />
@@ -61,14 +95,14 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
       {!priceOk && lines.length > 0 && <T color={C.red}>{missing ? 'Enter the missing price.' : `The price cannot be below ${money(t.min)}.`}</T>}
       <T size={14} color={C.muted}>Money received (cash)</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {(['exact', 100, 200, 500, 1000, 'other'] as const).map((v) => (
-          <Btn key={v} kind={got === v ? 'on' : 'plain'} label={v === 'exact' ? 'Exact' : v === 'other' ? 'Other' : String(v)} onPress={() => setGot(v)} />
+        {(['exact', ...options, 'other'] as const).map((v) => (
+          <Btn key={v} kind={picked === v ? 'on' : 'plain'} label={v === 'exact' ? `${money(agreed)} exact` : v === 'other' ? 'Other' : money(v)} onPress={() => setGot(v)} style={{ flexGrow: 1, flexBasis: '30%', paddingHorizontal: 6 }} />
         ))}
       </View>
-      {got === 'other' && <Row><Field label="Received" keyboardType="number-pad" value={otherGot} onChangeText={setOtherGot} /></Row>}
-      <Card style={{ alignItems: 'center' }}>
+      {picked === 'other' && <Row><Field label="Received" keyboardType="number-pad" value={otherGot} onChangeText={setOtherGot} /></Row>}
+      <Card style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10 }}>
         <T size={14} color={C.muted}>{back < 0 ? 'Still needed' : 'Give back'}</T>
-        <T size={56} bold color={back < 0 ? C.red : C.ink}>{money(Math.abs(back))}</T>
+        <T size={40} bold color={back < 0 ? C.red : C.ink}>{money(Math.abs(back))}</T>
       </Card>
       {back > 0 && (
         <Row>

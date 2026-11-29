@@ -6,6 +6,6 @@ export type Route =
   | { name: 'list'; kind: Kind } | { name: 'item'; kind: Kind; id?: string } | { name: 'count'; tab: 'sale' | 'asset' };
 export type Nav = { go: (r: Route) => void; back: () => void; home: () => void };
 export type Cart = Bills & {
-  add: (lines: Line[], own?: boolean) => void; removeOne: (billId: string, itemId: string) => void;
+  add: (lines: Line[], own?: boolean) => void; removeOne: (billId: string, itemId: string) => void; addTo: (billId: string, lines: Line[]) => void;
   drop: (billId: string) => void; select: (billId: string | null) => void;
 };

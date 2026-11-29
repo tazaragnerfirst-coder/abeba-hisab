@@ -15,6 +15,9 @@ export function addLines(b: Bills, lines: Line[], newId: string, own = false): B
   if (target) return { ...b, list: b.list.map((x) => (x === target ? { ...x, lines: merge(x.lines, lines) } : x)) };
   return { list: [...b.list, { id: newId, lines: merge([], lines) }], active: own ? null : newId, pinned: false };
 }
+/** Adds to one chosen bill, e.g. from the Charge page. */
+export const addTo = (b: Bills, billId: string, lines: Line[]): Bills =>
+  ({ ...b, list: b.list.map((x) => (x.id === billId ? { ...x, lines: merge(x.lines, lines) } : x)) });
 export const dropBill = (b: Bills, id: string): Bills =>
   ({ list: b.list.filter((x) => x.id !== id), active: b.active === id ? null : b.active, pinned: b.active === id ? false : b.pinned });
 export function removeOne(b: Bills, billId: string, itemId: string): Bills {

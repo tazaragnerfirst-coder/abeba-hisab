@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NO_BILLS, addLines, removeOne } from '../src/bills.ts';
+import { NO_BILLS, addLines, addTo, removeOne } from '../src/bills.ts';
 import { calculate, press } from '../src/calc.ts';
+import { cashOptions } from '../src/logic.ts';
 
 const line = (itemId: string, qty = 1) => ({ itemId, name: itemId, qty, ask: 10, min: 10 });
 
@@ -29,4 +30,16 @@ test('calculator', () => {
   assert.equal(calculate('5÷0'), null);
   assert.equal(calculate(''), null);
   assert.equal(['1', '+', '×', '0', '5'].reduce(press, ''), '1×5');
+});
+test('adding from the Charge page and cash amounts', () => {
+  let b = addLines(NO_BILLS, [line('shower')], 'a', true);
+  b = addTo(b, 'a', [line('scrubber')]);
+  b = addTo(b, 'a', [line('shower')]);
+  assert.deepEqual(b.list[0].lines.map((l) => l.qty), [2, 1]);
+  assert.equal(addTo(b, 'gone', [line('rose')]).list.length, 1);
+  assert.deepEqual(cashOptions(5050), [5100, 5200, 5500, 6000]);
+  assert.deepEqual(cashOptions(135), [150, 200, 500, 1000]);
+  assert.deepEqual(cashOptions(0), []);
+  assert.equal(press('4×6+3', '='), '27');
+  assert.equal(press('3−9', '='), '3−9');
 });
