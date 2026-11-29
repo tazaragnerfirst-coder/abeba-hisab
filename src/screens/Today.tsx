@@ -89,7 +89,7 @@ export default function Today({ nav }: { nav: Nav }) {
       {recent.length > 0 && <T size={16} bold>Recent sales</T>}
       <View style={{ gap: 8 }}>
         {recent.map((x) => (
-          <Pressable key={x.id} accessibilityRole="button" onPress={() => nav.go({ name: 'report' })}>
+          <Pressable key={x.id} accessibilityRole="button" onPress={() => nav.go({ name: 'saleView', id: x.id })}>
             <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 }}>
               <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
                 {x.cancelledAt ? <T color={C.red}>✕</T> : <Icon name="check" size={20} color={C.orangeText} />}
