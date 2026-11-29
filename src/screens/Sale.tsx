@@ -6,6 +6,9 @@ import { Item, Line, askPrice, dateText, describe, lineOf as toLine, totals } fr
 import { Cart, Nav } from '../nav';
 import { Btn, C, Card, Icon, NoteButton, Round, Row, Sheet, T, confirm, money } from '../ui';
 
+const DARK = '#29292C';
+const STEP = { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' } as const;
+
 export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
   useData();
   const [tab, setTab] = useState<'flower' | 'supply'>('flower');
@@ -24,6 +27,7 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
   const amount = (lines: Line[]) => (lines.some((l) => !l.min) ? '?' : money(totals(lines).ask));
   const charge = (id: string) => { setSheet(null); nav.go({ name: 'charge', id }); };
   const close = () => setSheet(null);
+  const price = (i: Item) => (i.price ? money(askPrice(i, markup)) : 'No price');
 
   return (
     <View style={{ flex: 1 }}>
@@ -62,33 +66,30 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
         {list.length === 0 && <Btn label={tab === 'flower' ? 'Add your first flower' : 'Add your first supply'} onPress={() => nav.go({ name: 'item', kind: tab })} style={{ margin: 6, flex: 1 }} />}
         {list.map((i) => (
           <View key={i.id} style={{ width: '50%', padding: 6 }}>
-            <Pressable accessibilityRole="button" onPress={() => add([toLine(i, markup)])} onLongPress={() => nav.go({ name: 'item', kind: i.kind, id: i.id })}>
-              <Card style={{ padding: 8, borderWidth: 2, borderColor: inCart(i.id) ? C.orange : C.card }}>
-                {(i.photo
-                  ? <Image source={{ uri: i.photo }} style={{ width: '100%', height: 84, borderRadius: 20 }} />
-                  : <View style={{ width: '100%', height: 84, borderRadius: 20, backgroundColor: '#E8E8EC', alignItems: 'center', justifyContent: 'center' }}><T color={C.muted}>No photo</T></View>)}
-                <View style={{ paddingHorizontal: 8, paddingTop: 6 }}>
+            {/* tapping the card adds one; holding it edits the item */}
+            <Pressable accessibilityRole="button" accessibilityLabel={`Add ${i.name}`} onPress={() => add([toLine(i, markup)])} onLongPress={() => nav.go({ name: 'item', kind: i.kind, id: i.id })} style={({ pressed }) => pressed && { opacity: 0.8 }}>
+              <Card style={{ padding: 6, borderRadius: 26, backgroundColor: DARK, gap: 6 }}>
+                {i.photo
+                  ? <Image source={{ uri: i.photo }} style={{ width: '100%', height: 120, borderRadius: 20 }} />
+                  : <View style={{ width: '100%', height: 120, borderRadius: 20, backgroundColor: '#EAEAEC', alignItems: 'center', justifyContent: 'center' }}><T color={C.muted}>No photo</T></View>}
+                <View style={{ paddingHorizontal: 6 }}>
                   <Row style={{ justifyContent: 'space-between', gap: 4 }}>
-                    <T color={C.muted} lines={1} style={{ flexShrink: 1 }}>{i.name}</T>
-                    <T size={12} color={i.qty <= 0 ? C.red : C.muted}>{i.qty} left</T>
+                    <T color="#FFFFFF" lines={1} style={{ flexShrink: 1 }}>{i.name}</T>
+                    {inCart(i.id) > 0 && <T size={17} bold color="#FFFFFF">{price(i)}</T>}
                   </Row>
-                  <Row style={{ justifyContent: 'space-between' }}>
-                    <T size={i.price ? 24 : 18} bold>{i.price ? money(askPrice(i, markup)) : 'No price'}</T>
-                    {i.price > 0 && <T size={13} color={C.muted}>min {money(i.price)}</T>}
-                  </Row>
-                  {i.unit ? <T size={12} color={C.muted} lines={1}>{i.unit}</T> : null}
-                  {inCart(i.id) > 0 ? (
-                    <Row style={{ justifyContent: 'space-between', marginTop: 4, backgroundColor: C.ink, borderRadius: 26, padding: 2 }}>
-                      <Round dark sign="−" label={`Remove one ${i.name}`} onPress={() => cart.removeOne(current!.id, i.id)} />
-                      <T size={20} bold color="#FFFFFF">{inCart(i.id)}</T>
-                      <Round dark sign="+" label={`Add one ${i.name}`} onPress={() => add([toLine(i, markup)])} />
-                    </Row>
-                  ) : (
-                    <Row style={{ justifyContent: 'flex-end', marginTop: 4, padding: 2 }}>
-                      <Round sign="+" label={`Add ${i.name}`} onPress={() => add([toLine(i, markup)])} />
-                    </Row>
-                  )}
+                  <T size={12} lines={1} color={i.qty <= 0 ? '#FF9C94' : '#C4C4CA'}>{[`${i.qty} left`, i.price > 0 && `min ${money(i.price)}`, i.unit].filter(Boolean).join(' · ')}</T>
                 </View>
+                {inCart(i.id) > 0 ? (
+                  <Row style={{ justifyContent: 'space-between', backgroundColor: C.orange, borderRadius: 18, height: 48 }}>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Remove one ${i.name}`} onPress={() => cart.removeOne(current!.id, i.id)} style={STEP}><T size={24}>−</T></Pressable>
+                    <T size={20} bold>{inCart(i.id)}</T>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Add one more ${i.name}`} onPress={() => add([toLine(i, markup)])} style={STEP}><T size={24}>+</T></Pressable>
+                  </Row>
+                ) : (
+                  <View style={{ height: 48, justifyContent: 'center', paddingHorizontal: 6 }}>
+                    <T size={i.price ? 26 : 18} bold color="#FFFFFF">{price(i)}</T>
+                  </View>
+                )}
               </Card>
             </Pressable>
           </View>
