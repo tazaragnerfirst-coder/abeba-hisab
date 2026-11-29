@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import Calculator from '../calculator';
 import { all, floatFor, getMeta, put, useData } from '../db';
-import { changeOf, dayKey, summary, timeText } from '../logic';
+import { changeOf, dateText, dayKey, describe, summary, timeText } from '../logic';
 import { Nav } from '../nav';
+import { Cut, Entry, Paper } from '../receipt';
 import { dayReport, lowStock, share, sms } from '../report';
 import { sync } from '../sync';
-import { Btn, C, Card, Field, NoteButton, Row, T, confirm, money, num } from '../ui';
-import SaleRow from './SaleRow';
+import { Btn, C, Card, Field, Icon, NoteButton, Row, T, confirm, money, num } from '../ui';
 
 export default function Today({ nav }: { nav: Nav }) {
   useData();
@@ -17,30 +17,46 @@ export default function Today({ nav }: { nav: Nav }) {
   const s = summary(sales, key, floatFor(now));
   const [float, setFloat] = useState<string | null>(null);
   const owed = sales.filter((x) => !x.cancelledAt && x.change === 'forgot' && !x.returnedAt);
-  const recent = sales.filter((x) => dayKey(x.at) === key).sort((a, b) => b.at - a.at).slice(0, 5);
+  const recent = sales.filter((x) => dayKey(x.at) === key).sort((a, b) => b.at - a.at).slice(0, 3);
   const low = lowStock();
   let open = 0;
   try { open = JSON.parse(getMeta('bills') ?? '').list.length; } catch { /* none yet */ }
-  const rows: [string, number][] = [['Sales', s.total], ['Extra above minimum', s.extra], ['Change left by customers', s.left], ['Forgotten change', s.forgot], ['Returned to customers', s.returned], ['Telebirr', s.telebirr]];
+
+  const quick = [
+    ['send', 'Report', () => share(dayReport())],
+    ['sms', 'SMS', () => sms(dayReport())],
+    ['history', 'History', () => nav.go({ name: 'history' })],
+    ['coin', 'Change', () => setFloat(float === null ? String(s.float) : null)],
+  ] as const;
 
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 14 }}>
-      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Today</T><Row><Btn label="History" onPress={() => nav.go({ name: 'history' })} /><Calculator /><NoteButton onPress={() => nav.go({ name: 'notes' })} /></Row></Row>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <View><T size={14} color={C.muted}>{dateText(now)}</T><T size={26} bold>Today</T></View>
+        <Row><Calculator /><NoteButton onPress={() => nav.go({ name: 'notes' })} /></Row>
+      </Row>
       {open > 0 && <Btn label={`${open} bill(s) not charged yet`} onPress={nav.home} />}
+
       <Card>
-        <T size={14} color={C.muted}>Cash you should have</T>
-        <T size={40} bold>{money(s.cash)} birr</T>
+        <T size={14}>Cash you should have</T>
+        <T size={42} bold>{money(s.cash)} <T size={18}>birr</T></T>
         <T size={13} color={C.muted}>Starting change {money(s.float)}</T>
+        <Row style={{ justifyContent: 'space-between', marginTop: 12 }}>
+          {quick.map(([icon, label, press]) => (
+            <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={press} style={({ pressed }) => [{ alignItems: 'center', gap: 6, minWidth: 56 }, pressed && { opacity: 0.5 }]}>
+              <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={22} /></View>
+              <T size={12}>{label}</T>
+            </Pressable>
+          ))}
+        </Row>
       </Card>
-      {float === null
-        ? <Btn label="Change starting money" onPress={() => setFloat(String(s.float))} />
-        : <Row style={{ alignItems: 'flex-end' }}>
-            <Field label="Starting change" keyboardType="number-pad" value={float} onChangeText={setFloat} />
-            <Btn kind="on" label="Save" onPress={() => { put('days', { id: key, float: num(float) }); setFloat(null); sync(); }} />
-          </Row>}
-      <Card>
-        {rows.map(([k, v]) => <Row key={k} style={{ justifyContent: 'space-between', paddingVertical: 7 }}><T>{k}</T><T bold>{money(v)}</T></Row>)}
-      </Card>
+      {float !== null && (
+        <Row style={{ alignItems: 'flex-end' }}>
+          <Field label="Starting change" keyboardType="number-pad" value={float} onChangeText={setFloat} autoFocus />
+          <Btn kind="on" label="Save" onPress={() => { put('days', { id: key, float: num(float) }); setFloat(null); sync(); }} />
+        </Row>
+      )}
+
       {owed.length > 0 && <T size={16} bold>Change to give back</T>}
       {owed.map((x) => (
         <Row key={x.id} style={{ justifyContent: 'space-between' }}>
@@ -48,11 +64,39 @@ export default function Today({ nav }: { nav: Nav }) {
           <Btn label="Returned" onPress={() => confirm('Was the change given back?', () => { put('sales', { ...x, returnedAt: Date.now() }); sync(); })} />
         </Row>
       ))}
+
+      <Paper>
+        <Entry label={`Sales (${s.count})`} value={money(s.total)} />
+        <Entry label="Telebirr" value={money(s.telebirr)} />
+        <Entry label="Change left by customers" value={money(s.left)} />
+        <Cut />
+        <Pressable accessibilityRole="button" onPress={() => nav.go({ name: 'report' })} style={{ height: 44, alignItems: 'center', justifyContent: 'center' }}>
+          <T bold color={C.orangeText}>View all ›</T>
+        </Pressable>
+      </Paper>
+
       {recent.length > 0 && <T size={16} bold>Recent sales</T>}
-      <View>{recent.map((x) => <SaleRow key={x.id} sale={x} />)}</View>
-      {low.length > 0 && <T size={14} color={C.orangeText}>Running low: {low.map((i) => `${i.name} (${i.qty})`).join(', ')}</T>}
-      <Btn kind="main" label="Send report" onPress={() => share(dayReport())} />
-      <Btn label="Send by SMS (no internet)" onPress={() => sms(dayReport())} />
+      <View style={{ gap: 8 }}>
+        {recent.map((x) => (
+          <Pressable key={x.id} accessibilityRole="button" onPress={() => nav.go({ name: 'report' })}>
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 }}>
+              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
+                {x.cancelledAt ? <T color={C.red}>✕</T> : <Icon name="check" size={20} color={C.orangeText} />}
+              </View>
+              <View style={{ flex: 1 }}>
+                <T bold lines={1}>{describe(x.lines)}</T>
+                <T size={12} color={x.cancelledAt ? C.red : C.muted}>{timeText(x.at)} · {x.cancelledAt ? 'Cancelled' : x.method === 'cash' ? 'Cash' : 'Telebirr'}</T>
+              </View>
+              <T bold style={x.cancelledAt ? { textDecorationLine: 'line-through' } : undefined}>{money(x.agreed)}</T>
+            </Card>
+          </Pressable>
+        ))}
+      </View>
+      {low.length > 0 && (
+        <View style={{ backgroundColor: '#FDEBD3', borderRadius: 18, padding: 14 }}>
+          <T size={13} color="#7A4300">Running low: {low.map((i) => `${i.name} (${i.qty})`).join(', ')}</T>
+        </View>
+      )}
     </ScrollView>
   );
 }

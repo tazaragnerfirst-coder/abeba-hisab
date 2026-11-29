@@ -50,6 +50,11 @@ export const money = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+
 export const confirm = (title: string, yes: () => void) => Alert.alert(title, undefined, [{ text: 'No' }, { text: 'Yes', onPress: yes }]);
 
 const PATHS = {
+  send: 'M4 12l16-8-6 16-3-6z',
+  sms: 'M4 5h16v11H9l-5 4z',
+  history: 'M12 7v5l3 2M4 12a8 8 0 1 0 2-5M4 4v4h4',
+  coin: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v8M8 12h8',
+  check: 'M5 12l5 5 9-10',
   drop: 'M12 3c3.5 4.5 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 2.5-6.5 6-11z',
   plus: 'M12 4v16M4 12h16',
   calc: 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',

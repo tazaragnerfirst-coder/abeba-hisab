@@ -1,7 +1,7 @@
 import { Bills } from './bills';
 import { Kind, Line } from './logic';
 export type Route =
-  | { name: 'sale' } | { name: 'today' } | { name: 'manage' } | { name: 'charge'; id: string } | { name: 'history' } | { name: 'settings' }
+  | { name: 'sale' } | { name: 'today' } | { name: 'manage' } | { name: 'charge'; id: string } | { name: 'history' } | { name: 'report' } | { name: 'settings' }
   | { name: 'notes' } | { name: 'note'; id?: string } | { name: 'damaged' }
   | { name: 'list'; kind: Kind } | { name: 'item'; kind: Kind; id?: string } | { name: 'count'; tab: 'sale' | 'asset' };
 export type Nav = { go: (r: Route) => void; back: () => void; home: () => void };

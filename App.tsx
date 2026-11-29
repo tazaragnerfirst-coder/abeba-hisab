@@ -14,6 +14,7 @@ import Sale from './src/screens/Sale';
 import Charge from './src/screens/Charge';
 import Today from './src/screens/Today';
 import History from './src/screens/History';
+import Report from './src/screens/Report';
 import Manage, { Settings } from './src/screens/Manage';
 import { Edit, List } from './src/screens/Items';
 import Count from './src/screens/Count';
@@ -74,6 +75,7 @@ export default function App() {
       case 'charge': return <Charge key={route.id} nav={nav} cart={cart} id={route.id} />;
       case 'today': return <Today nav={nav} />;
       case 'history': return <History nav={nav} />;
+      case 'report': return <Report nav={nav} />;
       case 'manage': return <Manage nav={nav} />;
       case 'settings': return <Settings nav={nav} />;
       case 'list': return <List key={route.kind} nav={nav} kind={route.kind} />;
