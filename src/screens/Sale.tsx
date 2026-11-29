@@ -6,7 +6,6 @@ import { Item, Line, askPrice, dateText, describe, lineOf as toLine, totals } fr
 import { Cart, Nav } from '../nav';
 import { Btn, C, Card, Icon, NoteButton, Round, Row, Sheet, T, confirm, money } from '../ui';
 
-const DARK = '#29292C';
 const STEP = { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' } as const;
 
 export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
@@ -68,27 +67,27 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
           <View key={i.id} style={{ width: '50%', padding: 6 }}>
             {/* tapping the card adds one; holding it edits the item */}
             <Pressable accessibilityRole="button" accessibilityLabel={`Add ${i.name}`} onPress={() => add([toLine(i, markup)])} onLongPress={() => nav.go({ name: 'item', kind: i.kind, id: i.id })} style={({ pressed }) => pressed && { opacity: 0.8 }}>
-              <Card style={{ padding: 6, borderRadius: 26, backgroundColor: DARK, gap: 6 }}>
+              <Card style={{ padding: 8, gap: 6, backgroundColor: C.soft, borderWidth: 2, borderColor: inCart(i.id) ? C.orange : C.soft }}>
                 {i.photo
-                  ? <Image source={{ uri: i.photo }} style={{ width: '100%', height: 120, borderRadius: 20 }} />
-                  : <View style={{ width: '100%', height: 120, borderRadius: 20, backgroundColor: '#EAEAEC', alignItems: 'center', justifyContent: 'center' }}><T color={C.muted}>No photo</T></View>}
-                <View style={{ paddingHorizontal: 6 }}>
+                  ? <Image source={{ uri: i.photo }} style={{ width: '100%', height: 128, borderRadius: 22 }} />
+                  : <View style={{ width: '100%', height: 128, borderRadius: 22, backgroundColor: '#E8E8EC', alignItems: 'center', justifyContent: 'center' }}><T size={13} color={C.muted}>No photo</T></View>}
+                <View style={{ paddingHorizontal: 8 }}>
                   <Row style={{ justifyContent: 'space-between', gap: 4 }}>
-                    <T color="#FFFFFF" lines={1} style={{ flexShrink: 1 }}>{i.name}</T>
-                    {inCart(i.id) > 0 && <T size={17} bold color="#FFFFFF">{price(i)}</T>}
+                    <T color={C.muted} lines={1} style={{ flexShrink: 1 }}>{i.name}</T>
+                    <T size={12} color={i.qty <= 0 ? C.red : C.muted}>{i.qty} left</T>
                   </Row>
-                  <T size={12} lines={1} color={i.qty <= 0 ? '#FF9C94' : '#C4C4CA'}>{[`${i.qty} left`, i.price > 0 && `min ${money(i.price)}`, i.unit].filter(Boolean).join(' · ')}</T>
+                  <Row style={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 4 }}>
+                    <T size={i.price ? 24 : 18} bold>{price(i)}</T>
+                    {i.price > 0 && <T size={13} color={C.muted}>min {money(i.price)}</T>}
+                  </Row>
+                  {i.unit ? <T size={12} color={C.muted} lines={1}>{i.unit}</T> : null}
                 </View>
-                {inCart(i.id) > 0 ? (
-                  <Row style={{ justifyContent: 'space-between', backgroundColor: C.orange, borderRadius: 18, height: 48 }}>
+                {inCart(i.id) > 0 && (
+                  <Row style={{ justifyContent: 'space-between', backgroundColor: C.card, borderWidth: 1, borderColor: C.line, borderRadius: 24, height: 48 }}>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Remove one ${i.name}`} onPress={() => cart.removeOne(current!.id, i.id)} style={STEP}><T size={24}>−</T></Pressable>
                     <T size={20} bold>{inCart(i.id)}</T>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Add one more ${i.name}`} onPress={() => add([toLine(i, markup)])} style={STEP}><T size={24}>+</T></Pressable>
                   </Row>
-                ) : (
-                  <View style={{ height: 48, justifyContent: 'center', paddingHorizontal: 6 }}>
-                    <T size={i.price ? 26 : 18} bold color="#FFFFFF">{price(i)}</T>
-                  </View>
                 )}
               </Card>
             </Pressable>
