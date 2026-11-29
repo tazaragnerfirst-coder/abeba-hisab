@@ -4,6 +4,7 @@ import { all, useData } from '../db';
 import { MONTHS, Sale, dateText, dayKey, describe, ethDate, howPaid, timeText } from '../logic';
 import { Nav } from '../nav';
 import { Cut, Entry, Paper } from '../receipt';
+import { Tabs } from '../slide';
 import { Btn, C, Card, Field, Row, T, money, num } from '../ui';
 
 type Range = 'today' | 'week' | 'month' | 'date';
@@ -49,9 +50,7 @@ export default function History({ nav }: { nav: Nav }) {
       ListHeaderComponent={
         <View style={{ gap: 12 }}>
           <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>History</T><Btn label="Close" onPress={nav.back} /></Row>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {([['today', 'Today'], ['week', '7 days'], ['month', MONTHS[e.month - 1]], ['date', 'Pick date']] as const).map(([k, label]) => <Btn key={k} label={label} kind={range === k ? 'on' : 'plain'} onPress={() => setRange(k)} />)}
-          </View>
+          <Tabs options={[['today', 'Today'], ['week', '7 days'], ['month', MONTHS[e.month - 1]], ['date', 'Pick date']] as const} value={range} onChange={setRange} />
           {range === 'date' && <Row><Field label="Year" keyboardType="number-pad" value={y} onChangeText={setY} /><Field label="Month (1-13)" keyboardType="number-pad" value={m} onChangeText={setM} /><Field label="Day" keyboardType="number-pad" value={d} onChangeText={setD} /></Row>}
           {days.length > 1 && <Card><T size={13} color={C.muted}>Total</T><T size={34} bold>{money(sum(list))} birr</T></Card>}
           {list.length === 0 && <T color={C.muted}>No sales in this period.</T>}

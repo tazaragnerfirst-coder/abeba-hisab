@@ -4,6 +4,7 @@ import Calculator from '../calculator';
 import { items, settings, useData } from '../db';
 import { Item, Line, askPrice, dateText, describe, lineOf as toLine, totals } from '../logic';
 import { Cart, Nav } from '../nav';
+import { Tabs } from '../slide';
 import { Btn, C, Card, Icon, NoteButton, Round, Row, Sheet, T, confirm, money } from '../ui';
 
 const STEP = { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' } as const;
@@ -54,13 +55,9 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
           </Card>
         </Pressable>
       </Row>
-      <Row style={{ paddingHorizontal: 24, gap: 24 }}>
-        {(['flower', 'supply'] as const).map((k) => (
-          <Pressable key={k} accessibilityRole="tab" onPress={() => setTab(k)} style={{ paddingVertical: 14 }}>
-            <T size={16} bold={tab === k} color={tab === k ? C.orangeText : C.muted}>{k === 'flower' ? 'Flowers' : 'Supplies'}</T>
-          </Pressable>
-        ))}
-      </Row>
+      <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6 }}>
+        <Tabs options={[['flower', 'Flowers'], ['supply', 'Supplies']] as const} value={tab} onChange={setTab} />
+      </View>
       <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 14, paddingBottom: 12 }}>
         {list.length === 0 && <Btn label={tab === 'flower' ? 'Add your first flower' : 'Add your first supply'} onPress={() => nav.go({ name: 'item', kind: tab })} style={{ margin: 6, flex: 1 }} />}
         {list.map((i) => (

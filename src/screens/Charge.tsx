@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { items, newId, saveSale, settings, useData } from '../db';
+import { SlideButton } from '../slide';
 import { Sale, askPrice, cashOptions, lineOf, totals } from '../logic';
 import { Cart, Nav } from '../nav';
 import { Btn, C, Card, Field, Round, Row, Sheet, T, confirm, money, num } from '../ui';
@@ -116,8 +117,8 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
         </Row>
       )}
       {canShort && <Btn kind="on" label={`Accept as short · ${money(-back)}`} onPress={() => confirm(`Record ${money(-back)} birr as not paid?`, () => done('cash', -back))} />}
-      <Btn kind="main" label="Done · Cash" disabled={!priceOk || back < 0} onPress={() => done('cash')} />
-      <Btn label="Done · Telebirr" disabled={!priceOk} onPress={() => done('telebirr')} />
+      <SlideButton label="Slide: Done · Cash" color={C.orange} disabled={!priceOk || back < 0} onDone={() => done('cash')} />
+      <SlideButton label="Slide: Done · Telebirr" color={C.ink} disabled={!priceOk} onDone={() => done('telebirr')} />
     </ScrollView>
   );
 }
