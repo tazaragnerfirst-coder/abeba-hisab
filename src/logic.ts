@@ -31,6 +31,20 @@ export function figures(s: ReturnType<typeof summary>): [string, number][] {
 }
 export const howPaid = (s: Sale) => (s.cancelledAt ? 'Cancelled' : s.method === 'telebirr' ? 'Telebirr' : s.short ? `Cash · short ${s.short}${s.shortPaidAt ? ' (paid)' : ''}` : 'Cash') + (s.tag ? ` · ${s.tag}` : '');
 
+/** Damaged records of the same name, added up; newest first. */
+export function groupDamaged(moves: Move[], nameOf: (m: Move) => string) {
+  const groups = new Map<string, { name: string; qty: number; records: Move[] }>();
+  for (const m of moves.filter((x) => x.type === 'damaged').sort((a, b) => b.at - a.at)) {
+    const name = nameOf(m).trim();
+    const key = name.toLowerCase();
+    const g = groups.get(key) ?? { name, qty: 0, records: [] };
+    g.qty += m.qty;
+    g.records.push(m);
+    groups.set(key, g);
+  }
+  return [...groups.values()];
+}
+
 // ---- Ethiopian calendar and clock ----
 export const MONTHS = ['Meskerem', 'Tikimt', 'Hidar', 'Tahsas', 'Tir', 'Yekatit', 'Megabit', 'Miazia', 'Ginbot', 'Sene', 'Hamle', 'Nehase', 'Pagume'];
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
