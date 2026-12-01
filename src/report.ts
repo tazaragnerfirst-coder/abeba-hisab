@@ -9,7 +9,7 @@ export function dayReport(now = Date.now()) {
   const sales = all('sales');
   const key = dayKey(now);
   const s = summary(sales, key, floatFor(now));
-  const moves = all('moves').filter((m) => dayKey(m.at) === key);
+  const moves = all('moves').filter((m) => m.type !== 'out' && dayKey(m.at) === key);
   const cancelled = sales.filter((x) => x.cancelledAt && dayKey(x.cancelledAt) === key);
   const owed = sales.filter((x) => !x.cancelledAt && x.change === 'forgot' && !x.returnedAt);
   const unpaid = sales.filter((x) => !x.cancelledAt && x.short && !x.shortPaidAt);

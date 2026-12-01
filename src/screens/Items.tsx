@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
-import { get, items, newId, put, settings, stockMove, useData } from '../db';
-import { Item, Kind, askPrice } from '../logic';
+import { get, items, newId, put, settings, stockMove, useData, all } from '../db';
+import { Item, Kind, askPrice, dateText, timeText } from '../logic';
 import { Nav } from '../nav';
 import Photo from '../photo';
 import { sync } from '../sync';
@@ -46,6 +46,9 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
   const [damage, setDamage] = useState(false);
   const [damagePhoto, setDamagePhoto] = useState<string>();
   const [reason, setReason] = useState('');
+  const [place, setPlace] = useState('');
+  // stock that came in or left without a sale
+  const records = all('moves').filter((m) => m.itemId === id && m.type !== 'damaged').sort((a, b) => b.at - a.at).slice(0, 10);
   const hasPrice = kind !== 'asset';
   const hasQty = kind !== 'shower';
 
@@ -57,11 +60,11 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
     sync();
     nav.back();
   };
-  const move = (type: 'in' | 'damaged') => {
+  const move = (type: 'in' | 'out' | 'damaged') => {
     const item = get('items', id!)!;
     if (!num(moved)) return Alert.alert('Enter how many');
-    if (type === 'damaged' && num(moved) > item.qty) return Alert.alert(`Only ${item.qty} left`);
-    stockMove(item, type, num(moved), type === 'damaged' ? { photo: damagePhoto, note: reason.trim() || undefined } : {});
+    if (type !== 'in' && num(moved) > item.qty) return Alert.alert(`Only ${item.qty} left`);
+    stockMove(item, type, num(moved), type === 'damaged' ? { photo: damagePhoto, note: reason.trim() || undefined } : { note: place.trim() || undefined });
     setQty(String(get('items', id!)!.qty));
     setMoved('');
     sync();
@@ -89,7 +92,9 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
       {old && (kind === 'flower' || kind === 'supply' || kind === 'extra') && (
         <View style={{ gap: 8, marginTop: 8 }}>
           <Row><Field label="How many?" keyboardType="number-pad" value={moved} onChangeText={setMoved} /></Row>
-          <Row><Btn style={{ flex: 1 }} label="New stock in" onPress={() => move('in')} /><Btn style={{ flex: 1 }} label="Dried / damaged" kind={damage ? 'on' : 'plain'} onPress={() => setDamage(!damage)} /></Row>
+          <Row><Field label="From / to where, who? (optional)" value={place} onChangeText={setPlace} /></Row>
+          <Row><Btn style={{ flex: 1 }} label="New stock in" onPress={() => move('in')} /><Btn style={{ flex: 1 }} label="Taken out" onPress={() => (num(moved) ? confirm(`Take out ${num(moved)} without a sale?`, () => move('out')) : move('out'))} /></Row>
+          <Row><Btn style={{ flex: 1 }} label="Dried / damaged" kind={damage ? 'on' : 'plain'} onPress={() => setDamage(!damage)} /></Row>
           {damage && (
             <View style={{ gap: 8 }}>
               <Photo value={damagePhoto} onChange={setDamagePhoto} width={800} />
@@ -99,6 +104,16 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
           )}
         </View>
       )}
+      {records.length > 0 && <T bold style={{ marginTop: 8 }}>Stock in / out</T>}
+      {records.map((m) => (
+        <Row key={m.id} style={{ justifyContent: 'space-between' }}>
+          <View style={{ flex: 1 }}>
+            <T>{m.type === 'in' ? 'Came in' : 'Taken out'}{m.note ? ` · ${m.note}` : ''}</T>
+            <T size={12} color={C.muted}>{dateText(m.at)}, {timeText(m.at)}</T>
+          </View>
+          <T size={17} bold>{m.type === 'in' ? '+' : '−'}{m.qty}</T>
+        </Row>
+      ))}
       {old && old.id !== 'shower' && <Btn label="Delete" onPress={() => confirm(`Delete ${old.name}?`, () => { put('items', { ...get('items', old.id)!, deleted: true }); sync(); nav.back(); })} />}
     </ScrollView>
   );
