@@ -1,5 +1,5 @@
-import { ReactNode } from 'react';
-import { Alert, Modal, Pressable, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle, StyleProp } from 'react-native';
+import { ReactNode, useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Modal, Pressable, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 export const C = { bg: '#F1F1F3', card: '#FFFFFF', soft: '#F8F8FA', ink: '#0D0D0F', muted: '#5F6370', line: '#D8D8DC', orange: '#F39230', orangeText: '#A85200', red: '#B3261E' };
@@ -19,13 +19,66 @@ export function Btn({ label, onPress, kind = 'plain', style, disabled }: { label
     </Pressable>
   );
 }
-/** Window that slides up from the bottom; tapping outside closes it. */
-export function Sheet({ close, children }: { close: () => void; children: ReactNode }) {
+/** Bottom card: the dark layer fades in place while only the card slides up. `visible` is for windows that stay in the tree. */
+export function Popup({ visible = true, close, children, style }: { visible?: boolean; close: () => void; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const t = useRef(new Animated.Value(0)).current;
+  const [mounted, setMounted] = useState(visible);
+  const { height } = useWindowDimensions();
+  useEffect(() => {
+    if (visible) {
+      setMounted(true);
+      Animated.timing(t, { toValue: 1, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    } else {
+      Animated.timing(t, { toValue: 0, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(({ finished }) => { if (finished) setMounted(false); });
+    }
+  }, [visible]);
+  const dismiss = () => Animated.timing(t, { toValue: 0, duration: 200, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(({ finished }) => { if (finished) close(); });
+  if (!mounted) return null;
   return (
-    <Modal transparent animationType="slide" onRequestClose={close}>
-      <Pressable accessibilityLabel="Close" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={close} />
-      <View style={{ maxHeight: '85%', backgroundColor: C.bg, borderTopLeftRadius: 34, borderTopRightRadius: 34, padding: 20, gap: 12 }}>{children}</View>
+    <Modal transparent animationType="none" onRequestClose={dismiss}>
+      <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+        <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.4)', opacity: t }}>
+          <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={dismiss} />
+        </Animated.View>
+        <Animated.View style={[{ maxHeight: '85%', backgroundColor: C.bg, borderTopLeftRadius: 34, borderTopRightRadius: 34, padding: 20, gap: 12, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }] }, style]}>{children}</Animated.View>
+      </View>
     </Modal>
+  );
+}
+/** Window that slides up from the bottom; tapping outside closes it. */
+export const Sheet = Popup;
+
+type Ask = { title: string; text?: string; yes?: () => void; danger?: boolean };
+let ask: ((a: Ask) => void) | null = null;
+/** Yes / No question in the app's own style. Removing or deleting gets a red Yes. */
+export const confirm = (title: string, yes: () => void) => ask?.({ title, yes, danger: /remove|delete|cancel/i.test(title) });
+/** Short message with one OK button. */
+export const notify = (title: string, text?: string) => ask?.({ title, text });
+/** Put once at the top of the app: draws the questions and messages above. */
+export function DialogHost() {
+  const [d, setD] = useState<Ask | null>(null);
+  const last = useRef<Ask | null>(null);
+  useEffect(() => { ask = (a) => { last.current = a; setD(a); }; return () => { ask = null; }; }, []);
+  const a = d ?? last.current;
+  const end = (then?: () => void) => { setD(null); then?.(); };
+  return (
+    <Popup visible={!!d} close={() => setD(null)}>
+      {a && (
+        <>
+          <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: '#C9CAD2', marginTop: -8 }} />
+          <T size={22} bold>{a.title}</T>
+          {a.text ? <T color={C.muted}>{a.text}</T> : null}
+          {a.yes ? (
+            <>
+              <Pressable accessibilityRole="button" onPress={() => end(a.yes)} style={({ pressed }) => [s.btn, { backgroundColor: a.danger ? C.red : C.orange }, pressed && { opacity: 0.5 }]}>
+                <T bold size={16} color={a.danger ? '#FFFFFF' : C.ink}>Yes</T>
+              </Pressable>
+              <Btn label="No" onPress={() => end()} />
+            </>
+          ) : <Btn kind="main" label="OK" onPress={() => end()} />}
+        </>
+      )}
+    </Popup>
   );
 }
 /** Round − or + button. */
@@ -47,7 +100,6 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
 }
 export const num = (v: string) => Math.max(0, Math.round(Number(v.replace(/[^0-9]/g, '')) || 0));
 export const money = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-export const confirm = (title: string, yes: () => void) => Alert.alert(title, undefined, [{ text: 'No' }, { text: 'Yes', onPress: yes }]);
 
 const PATHS = {
   send: 'M4 12l16-8-6 16-3-6z',

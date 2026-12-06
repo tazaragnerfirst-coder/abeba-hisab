@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { all, get, newId, put, useData } from '../db';
 import { dateText, timeText } from '../logic';
 import { Nav } from '../nav';
 import Photo from '../photo';
 import { share } from '../report';
 import { sync } from '../sync';
-import { Btn, C, Card, F, Row, T, confirm } from '../ui';
+import { Btn, C, Card, F, Row, T, confirm, notify } from '../ui';
 
 export function Notes({ nav }: { nav: Nav }) {
   useData();
@@ -35,7 +35,7 @@ export function NoteEdit({ nav, id }: { nav: Nav; id?: string }) {
   const [text, setText] = useState(old?.text ?? '');
   const [photo, setPhoto] = useState(old?.photo);
   const save = () => {
-    if (!text.trim() && !photo) return Alert.alert('Write something or add a photo');
+    if (!text.trim() && !photo) return notify('Write something or add a photo');
     put('notes', { id: id ?? newId(), at: old?.at ?? Date.now(), text: text.trim(), photo });
     sync();
     nav.back();

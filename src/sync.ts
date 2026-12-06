@@ -1,5 +1,6 @@
 // Cloud copy through the Firebase REST API: sign in once, then unsent changes go up whenever there is internet.
 import config from '../config.json';
+import { backupDone, backupProgress } from './progress';
 import { Coll, Row, dirtyRows, getMeta, markAllDirty, markClean, mergeRemote, setMeta } from './db';
 
 export const cloudReady = !!(config.firebaseApiKey && config.firebaseProjectId);
@@ -54,18 +55,25 @@ let running = false;
 export async function sync() {
   if (running || !cloudReady || !getMeta('refresh')) return;
   running = true;
+  let started = false;
   try {
     const rows = dirtyRows();
     if (rows.length) {
       const headers = { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' };
+      const big = rows.length >= 5; // a single sale is too small to announce
+      let n = 0;
       for (const row of rows) {
         await call(`${base()}/${row.coll}__${row.id}`, { method: 'PATCH', headers, body: JSON.stringify({ fields: { j: { stringValue: row.json }, u: { integerValue: String(row.updatedAt) } } }) });
         markClean(row);
+        n++;
+        if (big && (n % 5 === 0 || n === rows.length)) { started = true; backupProgress(n, rows.length); }
       }
+      if (big) backupDone(true);
     }
     setMeta('syncedAt', String(Date.now()));
     setMeta('syncError', '');
   } catch (e) {
+    if (started) backupDone(false);
     setMeta('syncError', e instanceof Error ? e.message : String(e)); // data stays on the phone and is retried
   } finally { running = false; }
 }

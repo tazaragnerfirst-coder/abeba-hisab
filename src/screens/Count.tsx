@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import Calculator from '../calculator';
 import { all, items, newId, put, useData } from '../db';
 import { dateText } from '../logic';
 import { Nav } from '../nav';
 import { sync } from '../sync';
-import { Btn, C, Card, Field, Row, T, num } from '../ui';
+import { Btn, C, Card, Field, Row, T, notify, num } from '../ui';
 
 export default function Count({ nav, tab: first }: { nav: Nav; tab: 'sale' | 'asset' }) {
   useData();
@@ -17,13 +17,13 @@ export default function Count({ nav, tab: first }: { nav: Nav; tab: 'sale' | 'as
 
   const save = () => {
     const done = list.filter((i) => counted[i.id]?.trim());
-    if (!done.length) return Alert.alert('Nothing counted yet');
+    if (!done.length) return notify('Nothing counted yet');
     put('counts', { id: newId(), at: Date.now(), kind: tab, rows: done.map((i) => ({ name: i.name, expected: i.qty, counted: num(counted[i.id]), condition: i.condition })) });
     // for sale items the shelf is the truth; assets keep the number that was handed over
     if (tab === 'sale') done.forEach((i) => put('items', { ...i, qty: num(counted[i.id]) }));
     setCounted({});
     sync();
-    Alert.alert('Count saved');
+    notify('Count saved');
   };
 
   return (

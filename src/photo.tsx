@@ -1,7 +1,7 @@
-import { Alert, Image, View } from 'react-native';
+import { Image, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
-import { Btn, Row } from './ui';
+import { Btn, Row, notify } from './ui';
 
 /** A small copy is kept inside the record, so that it is backed up with it. */
 export default function Photo({ value, onChange, square, width = 480 }: { value?: string; onChange: (v?: string) => void; square?: boolean; width?: number }) {
@@ -14,7 +14,7 @@ export default function Photo({ value, onChange, square, width = 480 }: { value?
       const image = await ImageManipulator.manipulate(r.assets[0].uri).resize({ width }).renderAsync();
       const out = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.5, base64: true });
       onChange(`data:image/jpeg;base64,${out.base64}`);
-    } catch (e) { Alert.alert('Photo failed', String(e)); }
+    } catch (e) { notify('Photo failed', String(e)); }
   };
   return (
     <View style={{ gap: 8 }}>

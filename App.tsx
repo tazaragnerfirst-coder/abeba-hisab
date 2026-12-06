@@ -10,7 +10,7 @@ import { Bills, NO_BILLS, addLines, addTo, dropBill, removeOne, setTag } from '.
 import { getMeta, newId, setMeta } from './src/db';
 import { Cart, Nav, Route } from './src/nav';
 import { sync } from './src/sync';
-import { C, Icon, T } from './src/ui';
+import { C, DialogHost, Icon, T } from './src/ui';
 import Sale from './src/screens/Sale';
 import Charge from './src/screens/Charge';
 import Today from './src/screens/Today';
@@ -75,7 +75,7 @@ export default function App() {
 
   const screen = () => {
     switch (route.name) {
-      case 'sale': return <Sale nav={nav} cart={cart} />;
+      case 'sale': return null; // always drawn below, so coming back is instant
       case 'charge': return <Charge key={route.id} nav={nav} cart={cart} id={route.id} />;
       case 'today': return <Today nav={nav} />;
       case 'history': return <History nav={nav} />;
@@ -103,8 +103,12 @@ export default function App() {
     <SafeAreaProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
         <StatusBar style="dark" />
+        <DialogHost />
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-          <View style={{ flex: 1 }}>{screen()}</View>
+          <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, display: route.name === 'sale' ? 'flex' : 'none' }}><Sale nav={nav} cart={cart} /></View>
+            {screen()}
+          </View>
           {tabs && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingVertical: 8 }}>
               {tab('today', 'Today')}

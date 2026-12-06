@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
+import { Image, Pressable, ScrollView, View } from 'react-native';
 import { get, items, newId, put, settings, stockMove, useData, all } from '../db';
 import { Item, Kind, askPrice, dateText, timeText } from '../logic';
 import { Nav } from '../nav';
 import Photo from '../photo';
 import { sync } from '../sync';
-import { Btn, C, Card, Field, Row, T, confirm, money, num } from '../ui';
+import { Btn, C, Card, Field, Row, T, confirm, money, notify, num } from '../ui';
 
 const TITLE: Record<Kind, string> = { flower: 'Flowers', supply: 'Supplies', extra: 'Shower prices', shower: 'Shower', asset: 'Shop assets' };
 
@@ -53,8 +53,8 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
   const hasQty = kind !== 'shower';
 
   const save = () => {
-    if (!name.trim()) return Alert.alert('Enter a name');
-    if ((kind === 'shower' || kind === 'extra') && !num(price)) return Alert.alert('Enter a price');
+    if (!name.trim()) return notify('Enter a name');
+    if ((kind === 'shower' || kind === 'extra') && !num(price)) return notify('Enter a price');
     const now = id ? get('items', id) : undefined; // latest stock, in case it changed while open
     put('items', { id: id ?? newId(), kind, name: name.trim(), price: num(price), qty: now && qty === String(old!.qty) ? now.qty : num(qty), sold: now?.sold ?? 0, unit: unit.trim() || undefined, photo, condition: kind === 'asset' ? condition : undefined, since: kind === 'asset' ? now?.since ?? Date.now() : undefined });
     sync();
@@ -62,8 +62,8 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
   };
   const move = (type: 'in' | 'out' | 'damaged') => {
     const item = get('items', id!)!;
-    if (!num(moved)) return Alert.alert('Enter how many');
-    if (type !== 'in' && num(moved) > item.qty) return Alert.alert(`Only ${item.qty} left`);
+    if (!num(moved)) return notify('Enter how many');
+    if (type !== 'in' && num(moved) > item.qty) return notify(`Only ${item.qty} left`);
     stockMove(item, type, num(moved), type === 'damaged' ? { photo: damagePhoto, note: reason.trim() || undefined } : { note: place.trim() || undefined });
     setQty(String(get('items', id!)!.qty));
     setMoved('');

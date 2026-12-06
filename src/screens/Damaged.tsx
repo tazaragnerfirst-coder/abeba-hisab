@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Alert, FlatList, Image, Pressable, ScrollView, View } from 'react-native';
+import { FlatList, Image, Pressable, ScrollView, View } from 'react-native';
 import { all, get, stockMove, useData } from '../db';
 import { Move, dateText, groupDamaged, timeText } from '../logic';
 import { Nav } from '../nav';
 import { sync } from '../sync';
-import { Btn, C, Card, Row, Sheet, T, confirm } from '../ui';
+import { Btn, C, Card, Row, Sheet, T, confirm, notify } from '../ui';
 
 export default function Damaged({ nav }: { nav: Nav }) {
   useData();
@@ -15,7 +15,7 @@ export default function Damaged({ nav }: { nav: Nav }) {
 
   const addOne = (name: string, records: Move[]) => {
     const item = records.map((m) => get('items', m.itemId)).find((i) => i && !i.deleted && i.qty > 0);
-    if (!item) return Alert.alert(`No ${name} left in stock`);
+    if (!item) return notify(`No ${name} left in stock`);
     confirm(`One more ${name} dried / damaged?`, () => {
       stockMove(get('items', item.id)!, 'damaged', 1);
       sync();

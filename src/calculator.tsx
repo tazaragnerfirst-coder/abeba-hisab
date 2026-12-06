@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Modal, Pressable, View, useWindowDimensions } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { calculate, press } from './calc';
 import { getMeta, setMeta } from './db';
-import { Btn, C, Icon, Row, T, s } from './ui';
+import { Btn, C, Icon, Popup, Row, T, s } from './ui';
 
 const KEYS = [['C', '⌫', '÷'], ['7', '8', '9', '×'], ['4', '5', '6', '−'], ['1', '2', '3', '+'], ['0', '.', '=']];
 const GAP = 12;
@@ -25,9 +25,7 @@ export default function Calculator({ use }: { use?: (n: number) => void }) {
       <Pressable accessibilityRole="button" accessibilityLabel="Calculator" onPress={show} style={({ pressed }) => [s.round, pressed && { opacity: 0.5 }]}>
         <Icon name="calc" size={24} />
       </Pressable>
-      <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
-        <Pressable accessibilityLabel="Close" style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)' }} onPress={close} />
-        <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 34, borderTopRightRadius: 34, padding: 20, gap: GAP }}>
+      <Popup visible={open} close={close} style={{ gap: GAP }}>
           <View style={{ alignItems: 'flex-end', minHeight: 100, paddingHorizontal: 8 }}>
             <T size={22} color={C.muted}>{expr || '0'}</T>
             <T size={54} lines={1}>{result ?? (expr ? '—' : '0')}</T>
@@ -49,8 +47,7 @@ export default function Calculator({ use }: { use?: (n: number) => void }) {
             <Btn label="Close" onPress={close} style={{ flex: 1 }} />
             {use && <Btn kind="on" label="Use result" disabled={result === null || result < 0 || !Number.isInteger(result)} onPress={() => { use(result!); close(); }} style={{ flex: 2 }} />}
           </Row>
-        </View>
-      </Modal>
+      </Popup>
     </>
   );
 }
