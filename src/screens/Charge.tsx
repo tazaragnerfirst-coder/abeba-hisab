@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { items, newId, saveSale, settings, useData } from '../db';
 import { SlideButton } from '../slide';
-import { Sale, askPrice, cashOptions, lineOf, totals } from '../logic';
+import { PARTS, Part, Sale, askPrice, atFor, cashOptions, dateText, lineOf, timeText, totals } from '../logic';
 import { Cart, Nav } from '../nav';
 import { Btn, C, Card, Field, Round, Row, Sheet, T, confirm, money, num } from '../ui';
 import { sync } from '../sync';
@@ -18,7 +18,25 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   // items saved without a price: the price they sold for is typed here
   const [typed, setTyped] = useState<Record<string, string>>({});
   const unpriced = bill.filter((l) => !l.min);
-  const lines = bill.map((l) => (l.min ? l : { ...l, ask: num(typed[l.itemId] ?? ''), min: num(typed[l.itemId] ?? '') }));
+  // a price changed for this sale only, and a note for the line
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [editing, setEditing] = useState<string | null>(null);
+  const lines = bill.map((l) => {
+    let x = l.min ? l : { ...l, ask: num(typed[l.itemId] ?? ''), min: num(typed[l.itemId] ?? '') };
+    const p = num(edits[l.itemId] ?? '');
+    if (l.min && p > 0 && p !== l.ask) x = { ...x, ask: p, min: p, was: l.ask };
+    const note = (notes[l.itemId] ?? '').trim();
+    return note ? { ...x, note } : x;
+  });
+  // when the sale happened; empty = now
+  const [when, setWhen] = useState(false);
+  const [ago, setAgo] = useState(0);
+  const [hr, setHr] = useState('');
+  const [mi, setMi] = useState('');
+  const [part, setPart] = useState<Part>('day');
+  const past = when ? atFor(ago, num(hr), num(mi), part) : null;
+  const badTime = when && (past === null || past > Date.now());
   const missing = lines.some((l) => !l.min);
   const t = totals(lines);
   const [price, setPrice] = useState<'ask' | 'min' | 'other'>('ask');
@@ -33,7 +51,7 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   const picked = typeof got === 'number' && !options.includes(got) ? 'exact' : got; // the bill changed
   const received = picked === 'exact' ? agreed : picked === 'other' ? num(otherGot) : picked;
   const back = received - agreed;
-  const priceOk = lines.length > 0 && !missing && agreed >= t.min && agreed > 0;
+  const priceOk = lines.length > 0 && !missing && agreed >= t.min && agreed > 0 && !badTime;
 
   const tag = cart.list.find((b) => b.id === id)?.tag ?? '';
   // a short payment can be recorded only after the received amount is typed
@@ -42,7 +60,7 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   const done = (method: Sale['method'], short = 0) => {
     if (saved.current) return; // a double tap must not record the sale twice
     saved.current = true;
-    saveSale({ id: newId(), at: Date.now(), lines, agreed, method, received: method === 'cash' ? received : agreed, change: method === 'cash' && back > 0 ? change : 'returned', short: short || undefined, tag: tag.trim() || undefined });
+    saveSale({ id: newId(), at: past ?? Date.now(), lines, agreed, method, received: method === 'cash' ? received : agreed, change: method === 'cash' && back > 0 ? change : 'returned', short: short || undefined, tag: tag.trim() || undefined });
     cart.drop(id);
     nav.home();
     sync();
@@ -52,17 +70,51 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Charge</T><Btn label="Back" onPress={nav.back} /></Row>
       {bill.length > 0 && <Row><Field label="Who is it? (optional)" placeholder="Red shirt" value={tag} onChangeText={(v) => cart.setTag(id, v)} maxLength={30} /></Row>}
+      <Pressable accessibilityRole="button" onPress={() => setWhen(!when)}>
+        <Card style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 }}>
+          <T color={C.muted}>When</T>
+          <T bold color={badTime ? C.red : C.ink}>{when ? (past ? `${dateText(past)}, ${timeText(past)}` : 'Enter the time') : 'Now ✎'}</T>
+        </Card>
+      </Pressable>
+      {when && (
+        <View style={{ gap: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {[0, 1, 2, 3, 4, 5, 6].map((d) => <Btn key={d} kind={ago === d ? 'on' : 'plain'} label={d === 0 ? 'Today' : d === 1 ? 'Yesterday' : dateText(Date.now() - d * 86400000).split(',')[1].trim().replace(/, \d+$/, '')} onPress={() => setAgo(d)} style={{ paddingHorizontal: 12 }} />)}
+          </View>
+          <Row>
+            <Field label="Hour (1-12)" keyboardType="number-pad" value={hr} onChangeText={setHr} maxLength={2} />
+            <Field label="Minute" keyboardType="number-pad" value={mi} onChangeText={setMi} maxLength={2} />
+          </Row>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {PARTS.map((x) => <Btn key={x} kind={part === x ? 'on' : 'plain'} label={x} onPress={() => setPart(x)} style={{ flex: 1, paddingHorizontal: 6 }} />)}
+          </View>
+          {badTime && hr.trim() !== '' && <T color={C.red}>{past === null ? 'This time does not exist.' : 'This time has not come yet.'}</T>}
+        </View>
+      )}
       <Card style={{ paddingVertical: 10, paddingHorizontal: 14, gap: 8 }}>
         {bill.map((l, n) => (
-          <Row key={l.itemId} style={{ gap: 8 }}>
-            <View style={{ flex: 1 }}>
-              <T bold>{l.name}</T>
-              <T size={13} color={C.muted}>{l.qty} × {lines[n].ask ? money(lines[n].ask) : '?'}</T>
-            </View>
-            <T size={16} bold>{lines[n].ask ? money(lines[n].ask * l.qty) : '?'}</T>
-            <Round sign="−" label={`Remove one ${l.name}`} onPress={() => cart.removeOne(id, l.itemId)} />
-            <Round sign="+" label={`Add one ${l.name}`} onPress={() => cart.addTo(id, [{ ...l, qty: 1 }])} />
-          </Row>
+          <View key={l.itemId}>
+            <Row style={{ gap: 8 }}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Edit price of ${l.name}`} onPress={() => setEditing(editing === l.itemId ? null : l.itemId)} style={{ flex: 1 }}>
+                <T bold>{l.name}</T>
+                <T size={13} color={C.muted}>{l.qty} × {lines[n].ask ? money(lines[n].ask) : '?'} ✎{lines[n].note ? ` · ${lines[n].note}` : ''}</T>
+                {lines[n].was !== undefined && lines[n].ask < l.min && <T size={12} color={C.red}>Below minimum ({money(l.min)})</T>}
+              </Pressable>
+              <T size={16} bold>{lines[n].ask ? money(lines[n].ask * l.qty) : '?'}</T>
+              <Round sign="−" label={`Remove one ${l.name}`} onPress={() => cart.removeOne(id, l.itemId)} />
+              <Round sign="+" label={`Add one ${l.name}`} onPress={() => cart.addTo(id, [{ ...l, qty: 1 }])} />
+            </Row>
+            {editing === l.itemId && (
+              <View style={{ gap: 8, paddingVertical: 8 }}>
+                {l.min > 0 && <Row><Field label="Price of one, this sale only" keyboardType="number-pad" value={edits[l.itemId] ?? String(l.ask)} onChangeText={(v) => setEdits({ ...edits, [l.itemId]: v })} /></Row>}
+                <Row><Field label="Note (optional)" value={notes[l.itemId] ?? ''} onChangeText={(v) => setNotes({ ...notes, [l.itemId]: v })} maxLength={60} /></Row>
+                <Row>
+                  {l.min > 0 && <Btn style={{ flex: 1 }} label="Original price" onPress={() => setEdits((e) => { const { [l.itemId]: _, ...rest } = e; return rest; })} />}
+                  <Btn style={{ flex: 1 }} kind="on" label="Done" onPress={() => setEditing(null)} />
+                </Row>
+              </View>
+            )}
+          </View>
         ))}
         {bill.length > 0 && <Btn label="+ Add item" onPress={() => setAdding(true)} style={{ minHeight: 44, backgroundColor: '#FFF1E2', borderColor: '#FFF1E2' }} />}
       </Card>

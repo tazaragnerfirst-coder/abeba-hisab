@@ -1,7 +1,7 @@
 // Pure money / date rules. No React Native imports, so it can be tested with node.
 export type Kind = 'flower' | 'supply' | 'shower' | 'extra' | 'asset';
 export type Item = { id: string; kind: Kind; name: string; price: number; qty: number; sold: number; unit?: string; photo?: string; condition?: 'OK' | 'Damaged' | 'Missing'; since?: number; deleted?: boolean };
-export type Line = { itemId: string; name: string; qty: number; ask: number; min: number };
+export type Line = { itemId: string; name: string; qty: number; ask: number; min: number; note?: string; was?: number };
 export type Sale = { id: string; at: number; lines: Line[]; agreed: number; received: number; change: 'returned' | 'left' | 'forgot'; method: 'cash' | 'telebirr'; returnedAt?: number; cancelledAt?: number; short?: number; shortPaidAt?: number; tag?: string };
 export type Move = { id: string; at: number; itemId: string; name: string; type: 'in' | 'out' | 'damaged'; qty: number; photo?: string; note?: string };
 export type Note = { id: string; at: number; text: string; photo?: string; deleted?: boolean };
@@ -63,11 +63,23 @@ export function ethDate(at: number): EthDate {
 }
 export const dayKey = (at: number) => { const e = ethDate(at); return `${e.year}-${e.month}-${e.day}`; };
 export const dateText = (at: number) => { const e = ethDate(at); return `${WEEKDAYS[new Date(at).getDay()]}, ${MONTHS[e.month - 1]} ${e.day}, ${e.year}`; };
+export const PARTS = ['morning', 'day', 'evening', 'night'] as const;
+export type Part = (typeof PARTS)[number];
+const partOf = (h: number): Part => (h >= 6 && h < 12 ? 'morning' : h >= 12 && h < 18 ? 'day' : h >= 18 ? 'evening' : 'night');
 export function timeText(at: number) {
   const d = new Date(at);
   const h = d.getHours();
-  const part = h >= 6 && h < 12 ? 'morning' : h >= 12 && h < 18 ? 'day' : h >= 18 ? 'evening' : 'night';
-  return `${((h + 6) % 12) || 12}:${String(d.getMinutes()).padStart(2, '0')} ${part}`;
+  return `${((h + 6) % 12) || 12}:${String(d.getMinutes()).padStart(2, '0')} ${partOf(h)}`;
+}
+/** A moment typed in the Ethiopian clock (hour 1-12, minute, part of day) on the day `daysAgo` days back; null if it does not exist. */
+export function atFor(daysAgo: number, hour: number, minute: number, part: Part, now = Date.now()): number | null {
+  if (!(hour >= 1 && hour <= 12) || !(minute >= 0 && minute <= 59)) return null;
+  const h = Array.from({ length: 24 }, (_, i) => i).find((i) => (((i + 6) % 12) || 12) === hour && partOf(i) === part);
+  if (h === undefined) return null;
+  const d = new Date(now);
+  d.setHours(h, minute, 0, 0);
+  d.setDate(d.getDate() - daysAgo);
+  return d.getTime();
 }
 
 // ---- Day summary ----

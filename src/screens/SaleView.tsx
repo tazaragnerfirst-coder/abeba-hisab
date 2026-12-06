@@ -25,7 +25,7 @@ export default function SaleView({ nav, id }: { nav: Nav; id: string }) {
           <T size={12} color={C.muted}>{dateText(sale.at)} · {timeText(sale.at)}</T>
         </View>
         <Cut />
-        {sale.lines.map((l) => <Entry key={l.itemId} label={`${l.name} · ${l.qty} × ${money(l.ask)}`} value={money(l.ask * l.qty)} />)}
+        {sale.lines.map((l) => <Entry key={l.itemId} label={`${l.name} · ${l.qty} × ${money(l.ask)}${l.was !== undefined ? ` (was ${money(l.was)})` : ''}${l.note ? `\n${l.note}` : ''}`} value={money(l.ask * l.qty)} />)}
         <Cut />
         {asked !== sale.agreed && <Entry label="Asked" value={money(asked)} />}
         <Entry label="Total" value={money(sale.agreed)} />

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { NO_BILLS, addLines, addTo, removeOne } from '../src/bills.ts';
 import { calculate, press } from '../src/calc.ts';
-import { cashOptions, dayKey, figures, summary, groupDamaged, type Sale } from '../src/logic.ts';
+import { atFor, timeText, cashOptions, dayKey, figures, summary, groupDamaged, type Sale } from '../src/logic.ts';
 
 const line = (itemId: string, qty = 1) => ({ itemId, name: itemId, qty, ask: 10, min: 10 });
 
@@ -58,4 +58,15 @@ test('damaged records of the same item are added up under its current name', () 
   const move = (id: string, at: number, itemId: string, name: string, qty: number) => ({ id, at, itemId, name, type: 'damaged' as const, qty });
   const g = groupDamaged([move('1', 1, 'r', 'Old name', 2), move('2', 2, 'r', 'Rose', 1), move('3', 3, 'p', 'Palm', 1)], (m) => (m.itemId === 'r' ? 'Rose' : 'Palm'));
   assert.deepEqual(g.map((x) => [x.name, x.qty]), [['Palm', 1], ['Rose', 3]]);
+});
+test('a typed Ethiopian time becomes the right moment', () => {
+  const now = new Date(2026, 11, 6, 15, 0).getTime();
+  const y = atFor(1, 3, 30, 'morning', now)!; // 3:30 morning = 9:30, yesterday
+  assert.equal(timeText(y), '3:30 morning');
+  assert.equal(new Date(y).getDate(), 5);
+  assert.equal(new Date(y).getHours(), 9);
+  assert.equal(new Date(atFor(0, 12, 0, 'evening', now)!).getHours(), 18);
+  assert.equal(atFor(0, 13, 0, 'day', now), null);
+  assert.equal(atFor(0, 1, 0, 'night', now), null);
+  assert.equal(new Date(atFor(0, 8, 0, 'night', now)!).getHours(), 2);
 });

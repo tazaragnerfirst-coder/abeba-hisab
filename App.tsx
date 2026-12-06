@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { setupReminders } from './src/reminders';
 import { AppState, BackHandler, KeyboardAvoidingView, Pressable, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Figtree_400Regular, Figtree_700Bold, useFonts } from '@expo-google-fonts/figtree';
@@ -35,6 +36,7 @@ export default function App() {
   const [stack, setStack] = useState<Route[]>([{ name: 'sale' }]);
   // open bills stay on the phone, so closing the app does not lose them
   const [bills, setBills] = useState<Bills>(() => { try { return JSON.parse(getMeta('bills') ?? '') as Bills; } catch { return NO_BILLS; } });
+  useEffect(() => { setupReminders(); }, []);
   useEffect(() => { setMeta('bills', JSON.stringify(bills)); }, [bills]);
   const route = stack[stack.length - 1];
 

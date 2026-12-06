@@ -19,6 +19,7 @@
     "plugins": [
       "expo-sqlite",
       "expo-font",
+      "expo-notifications",
       [
         "expo-image-picker",
         {
