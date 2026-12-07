@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, View } from 'react-native';
-import { get, items, newId, put, settings, stockMove, useData, all } from '../db';
+import { adjustStock, get, items, newId, put, settings, stockMove, useData, all } from '../db';
 import { Item, Kind, askPrice, dateText, timeText } from '../logic';
 import { Nav } from '../nav';
 import Photo from '../photo';
@@ -50,7 +50,17 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
   const [reason, setReason] = useState('');
   const [place, setPlace] = useState('');
   // stock that came in or left without a sale
-  const records = all('moves').filter((m) => m.itemId === id && m.type !== 'damaged').sort((a, b) => b.at - a.at).slice(0, 10);
+  const [more, setMore] = useState(false);
+  // everything that changed this item's stock, newest first
+  type Ev = { key: string; at: number; qty: number; label: string; note?: string; photo?: string; sale?: string };
+  const LABEL = { in: 'Came in', out: 'Taken out', damaged: 'Dried / damaged', adjust: 'Adjusted' } as const;
+  const events: Ev[] = id ? [
+    ...all('moves').filter((m) => m.itemId === id).map((m): Ev => ({ key: m.id, at: m.at, qty: m.type === 'in' || m.type === 'adjust' ? m.qty : -m.qty, label: LABEL[m.type], note: m.note, photo: m.photo })),
+    ...all('sales').flatMap((s) => s.lines.flatMap((l, n) => (l.itemId !== id ? [] : [
+      { key: `${s.id}s${n}`, at: s.at, qty: -l.qty, label: 'Sold', sale: s.id } as Ev,
+      ...(s.cancelledAt ? [{ key: `${s.id}c${n}`, at: s.cancelledAt, qty: l.qty, label: 'Sale cancelled', sale: s.id } as Ev] : []),
+    ]))),
+  ].sort((a, b) => b.at - a.at) : [];
   const hasPrice = kind !== 'asset';
   const hasQty = kind !== 'shower';
 
@@ -58,6 +68,7 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
     if (!name.trim()) return notify('Enter a name');
     if ((kind === 'shower' || kind === 'extra') && !num(price)) return notify('Enter a price');
     const now = id ? get('items', id) : undefined; // latest stock, in case it changed while open
+    if (now && qty !== String(old!.qty) && num(qty) !== now.qty) adjustStock(now, num(qty), 'Typed by hand');
     put('items', { id: id ?? newId(), kind, name: name.trim(), price: num(price), qty: now && qty === String(old!.qty) ? now.qty : num(qty), sold: now?.sold ?? 0, unit: unit.trim() || undefined, photo, condition: kind === 'asset' ? condition : undefined, since: kind === 'asset' ? now?.since ?? Date.now() : undefined });
     sync();
     nav.back();
@@ -108,16 +119,20 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
           )}
         </View>
       )}
-      {records.length > 0 && <T bold style={{ marginTop: 8 }}>Stock in / out</T>}
-      {records.map((m) => (
-        <Row key={m.id} style={{ justifyContent: 'space-between' }}>
-          <View style={{ flex: 1 }}>
-            <T>{m.type === 'in' ? 'Came in' : 'Taken out'}{m.note ? ` · ${m.note}` : ''}</T>
-            <T size={12} color={C.muted}>{dateText(m.at)}, {timeText(m.at)}</T>
-          </View>
-          <T size={17} bold>{m.type === 'in' ? '+' : '−'}{m.qty}</T>
-        </Row>
+      {events.length > 0 && <T bold style={{ marginTop: 8 }}>History{hasQty ? ` · now ${old?.qty} left` : ''}</T>}
+      {(more ? events : events.slice(0, 15)).map((e) => (
+        <Pressable key={e.key} accessibilityRole={e.sale ? 'button' : undefined} disabled={!e.sale} onPress={() => e.sale && nav.go({ name: 'saleView', id: e.sale })}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            {e.photo && <Image source={{ uri: e.photo }} style={{ width: 40, height: 40, borderRadius: 12 }} />}
+            <View style={{ flex: 1 }}>
+              <T>{e.label}{e.note ? ` · ${e.note}` : ''}</T>
+              <T size={12} color={C.muted}>{dateText(e.at)}, {timeText(e.at)}</T>
+            </View>
+            <T size={17} bold>{e.qty > 0 ? '+' : '−'}{Math.abs(e.qty)}</T>
+          </Row>
+        </Pressable>
       ))}
+      {!more && events.length > 15 && <Btn label={`Show all (${events.length})`} onPress={() => setMore(true)} />}
       {old && old.id !== 'shower' && <Btn label="Delete" onPress={() => confirm(`Delete ${old.name}?`, () => { put('items', { ...get('items', old.id)!, deleted: true }); sync(); nav.back(); })} />}
     </ScrollView>
   );

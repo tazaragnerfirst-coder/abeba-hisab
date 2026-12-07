@@ -51,7 +51,16 @@ export function cancelSale(id: string) {
   db.withTransactionSync(() => { write('sales', { ...s, cancelledAt: Date.now() }); moveStock(s.lines, -1); });
   emit();
 }
-export function stockMove(item: Item, type: Move['type'], qty: number, extra: Pick<Move, 'photo' | 'note'> = {}) {
+/** Sets the stock to a counted or typed number and keeps a record of the change. */
+export function adjustStock(item: Item, to: number, note: string) {
+  if (to === item.qty) return;
+  db.withTransactionSync(() => {
+    write('moves', { id: newId(), at: Date.now(), itemId: item.id, name: item.name, type: 'adjust', qty: to - item.qty, note });
+    write('items', { ...item, qty: to });
+  });
+  emit();
+}
+export function stockMove(item: Item, type: Exclude<Move['type'], 'adjust'>, qty: number, extra: Pick<Move, 'photo' | 'note'> = {}) {
   db.withTransactionSync(() => {
     write('moves', { id: newId(), at: Date.now(), itemId: item.id, name: item.name, type, qty, ...extra });
     write('items', { ...item, qty: item.qty + (type === 'in' ? qty : -qty) });
