@@ -81,6 +81,15 @@ export function DialogHost() {
     </Popup>
   );
 }
+/** Search field with a clear button. */
+export function SearchBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 26, paddingHorizontal: 16, height: 48, borderWidth: 1, borderColor: C.line }}>
+      <TextInput accessibilityLabel="Search" placeholder="Search" placeholderTextColor={C.muted} value={value} onChangeText={onChange} style={{ flex: 1, fontFamily: F.regular, fontSize: 16, color: C.ink, paddingVertical: 0 }} />
+      {value ? <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => onChange('')} hitSlop={12}><T size={18} color={C.muted}>✕</T></Pressable> : null}
+    </View>
+  );
+}
 /** Round − or + button. */
 export function Round({ sign, label, onPress, dark }: { sign: '−' | '+'; label: string; onPress: () => void; dark?: boolean }) {
   return (

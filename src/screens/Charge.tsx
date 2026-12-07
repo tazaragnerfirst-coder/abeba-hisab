@@ -13,7 +13,7 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   const { markup } = settings();
   // everything that can still join this bill before it is paid
   const choices = items().filter((i) => i.kind === 'shower' || i.kind === 'extra' ? i.price > 0 : i.kind !== 'asset')
-    .sort((a, b) => ['shower', 'extra', 'flower', 'supply'].indexOf(a.kind) - ['shower', 'extra', 'flower', 'supply'].indexOf(b.kind) || a.name.localeCompare(b.name));
+    .sort((a, b) => ['shower', 'extra', 'flower', 'pot', 'supply'].indexOf(a.kind) - ['shower', 'extra', 'flower', 'pot', 'supply'].indexOf(b.kind) || a.name.localeCompare(b.name));
   const bill = cart.list.find((b) => b.id === id)?.lines ?? [];
   // items saved without a price: the price they sold for is typed here
   const [typed, setTyped] = useState<Record<string, string>>({});

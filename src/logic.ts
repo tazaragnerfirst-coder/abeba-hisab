@@ -1,5 +1,5 @@
 // Pure money / date rules. No React Native imports, so it can be tested with node.
-export type Kind = 'flower' | 'supply' | 'shower' | 'extra' | 'asset';
+export type Kind = 'flower' | 'pot' | 'supply' | 'shower' | 'extra' | 'asset';
 export type Item = { id: string; kind: Kind; name: string; price: number; qty: number; sold: number; unit?: string; photo?: string; condition?: 'OK' | 'Damaged' | 'Missing'; since?: number; deleted?: boolean };
 export type Line = { itemId: string; name: string; qty: number; ask: number; min: number; note?: string; was?: number };
 export type Sale = { id: string; at: number; lines: Line[]; agreed: number; received: number; change: 'returned' | 'left' | 'forgot'; method: 'cash' | 'telebirr'; returnedAt?: number; cancelledAt?: number; short?: number; shortPaidAt?: number; tag?: string };
@@ -7,9 +7,9 @@ export type Move = { id: string; at: number; itemId: string; name: string; type:
 export type Note = { id: string; at: number; text: string; photo?: string; deleted?: boolean };
 export type Settings = { id: string; markup: number; lowAt: number };
 
-/** price = the lowest price. Flowers and supplies are asked higher, rounded up to 10. */
+/** price = the lowest price. Flowers, pots and supplies are asked higher, rounded up to 10. */
 export const askPrice = (item: Pick<Item, 'kind' | 'price'>, markup: number) =>
-  item.kind === 'flower' || item.kind === 'supply' ? Math.ceil((item.price * (100 + markup)) / 100 / 10) * 10 : item.price;
+  item.kind === 'flower' || item.kind === 'pot' || item.kind === 'supply' ? Math.ceil((item.price * (100 + markup)) / 100 / 10) * 10 : item.price;
 
 export const lineOf = (i: Item, markup: number, qty = 1): Line => ({ itemId: i.id, name: i.name, qty, ask: askPrice(i, markup), min: i.price });
 

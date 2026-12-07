@@ -5,17 +5,19 @@ import { Item, Kind, askPrice, dateText, timeText } from '../logic';
 import { Nav } from '../nav';
 import Photo from '../photo';
 import { sync } from '../sync';
-import { Btn, C, Card, Field, Row, T, confirm, money, notify, num } from '../ui';
+import { Btn, C, Card, Field, Row, SearchBox, T, confirm, money, notify, num } from '../ui';
 
-const TITLE: Record<Kind, string> = { flower: 'Flowers', supply: 'Supplies', extra: 'Shower prices', shower: 'Shower', asset: 'Shop assets' };
+const TITLE: Record<Kind, string> = { flower: 'Flowers', pot: 'Pots', supply: 'Supplies', extra: 'Shower prices', shower: 'Shower', asset: 'Shop assets' };
 
 export function List({ nav, kind }: { nav: Nav; kind: Kind }) {
   useData();
-  const list = items().filter((i) => i.kind === kind || (kind === 'extra' && i.kind === 'shower')).sort((a, b) => (a.kind === 'shower' ? -1 : b.kind === 'shower' ? 1 : a.name.localeCompare(b.name)));
+  const [q, setQ] = useState('');
+  const list = items().filter((i) => (i.kind === kind || (kind === 'extra' && i.kind === 'shower')) && i.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => (a.kind === 'shower' ? -1 : b.kind === 'shower' ? 1 : a.name.localeCompare(b.name)));
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>{TITLE[kind]}</T><Btn label="Back" onPress={nav.back} /></Row>
       <Btn kind="main" label="+ Add" onPress={() => nav.go({ name: 'item', kind })} />
+      {items().filter((i) => i.kind === kind).length > 5 && <SearchBox value={q} onChange={setQ} />}
       {list.map((i) => (
         <Pressable key={i.id} accessibilityRole="button" onPress={() => nav.go({ name: 'item', kind: i.kind, id: i.id })}>
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
@@ -74,14 +76,15 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>{old ? 'Edit' : 'Add'}</T><Btn label="Back" onPress={nav.back} /></Row>
-      {(kind === 'flower' || kind === 'supply') && <Photo value={photo} onChange={setPhoto} square />}
+      {(kind === 'flower' || kind === 'pot' || kind === 'supply') && <Photo value={photo} onChange={setPhoto} square />}
       <Row><Field label="Name" value={name} onChangeText={setName} /></Row>
       <Row>
-        {hasPrice && <Field label={kind === 'flower' || kind === 'supply' ? 'Minimum price (optional)' : 'Price'} keyboardType="number-pad" value={price} onChangeText={setPrice} />}
+        {hasPrice && <Field label={kind === 'flower' || kind === 'pot' || kind === 'supply' ? 'Minimum price (optional)' : 'Price'} keyboardType="number-pad" value={price} onChangeText={setPrice} />}
         {hasQty && <Field label="Quantity" keyboardType="number-pad" value={qty} onChangeText={setQty} />}
       </Row>
       {kind === 'supply' && <Row><Field label="Unit (sack, large bag...)" value={unit} onChangeText={setUnit} /></Row>}
-      {(kind === 'flower' || kind === 'supply') && (
+      {kind === 'pot' && <Row><Field label="Size (large, small...)" value={unit} onChangeText={setUnit} /></Row>}
+      {(kind === 'flower' || kind === 'pot' || kind === 'supply') && (
         <Card style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <T color={C.muted}>Asking price (+{settings().markup}%)</T>
           <T size={28} bold>{num(price) ? money(askPrice({ kind, price: num(price) }, settings().markup)) : '—'}</T>
@@ -89,7 +92,8 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
       )}
       {kind === 'asset' && <Row>{(['OK', 'Damaged', 'Missing'] as const).map((c) => <Btn key={c} style={{ flex: 1 }} label={c} kind={condition === c ? 'on' : 'plain'} onPress={() => setCondition(c)} />)}</Row>}
       <Btn kind="main" label="Save" onPress={save} />
-      {old && (kind === 'flower' || kind === 'supply' || kind === 'extra') && (
+      {old && kind === 'supply' && <Btn label="Move to Pots" onPress={() => confirm(`Move ${old.name} to Pots?`, () => { put('items', { ...get('items', old.id)!, kind: 'pot' }); sync(); nav.back(); })} />}
+      {old && (kind === 'flower' || kind === 'pot' || kind === 'supply' || kind === 'extra') && (
         <View style={{ gap: 8, marginTop: 8 }}>
           <Row><Field label="How many?" keyboardType="number-pad" value={moved} onChangeText={setMoved} /></Row>
           <Row><Field label="From / to where, who? (optional)" value={place} onChangeText={setPlace} /></Row>

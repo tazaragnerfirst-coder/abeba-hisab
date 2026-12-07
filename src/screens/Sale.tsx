@@ -5,19 +5,22 @@ import { items, settings, useData } from '../db';
 import { Item, Line, askPrice, dateText, describe, lineOf as toLine, totals } from '../logic';
 import { Cart, Nav } from '../nav';
 import { Tabs } from '../slide';
-import { Btn, C, Card, Icon, NoteButton, Round, Row, Sheet, T, confirm, money } from '../ui';
+import { Btn, C, Card, Icon, NoteButton, Round, Row, SearchBox, Sheet, T, confirm, money } from '../ui';
 
 const STEP = { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' } as const;
 
 export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
   useData();
-  const [tab, setTab] = useState<'flower' | 'supply'>('flower');
+  const [tab, setTab] = useState<'flower' | 'pot' | 'supply'>('flower');
+  const [q, setQ] = useState('');
   const [sheet, setSheet] = useState<'shower' | 'extras' | 'bills' | null>(null);
   const [fresh, setFresh] = useState(false); // "New customer" chosen, nothing tapped yet
   const all = items();
   const { markup } = settings();
   const wash = all.find((i) => i.id === 'shower')!;
-  const list = all.filter((i) => i.kind === tab).sort((a, b) => b.sold - a.sold || a.name.localeCompare(b.name));
+  const search = q.trim().toLowerCase();
+  // while searching, look through flowers, pots and supplies together
+  const list = all.filter((i) => (search ? (i.kind === 'flower' || i.kind === 'pot' || i.kind === 'supply') && i.name.toLowerCase().includes(search) : i.kind === tab)).sort((a, b) => b.sold - a.sold || a.name.localeCompare(b.name));
   const current = cart.list.find((b) => b.id === cart.active);
   const inCart = (id: string) => current?.lines.find((l) => l.itemId === id)?.qty ?? 0;
   // the bottom bar shows the bill being filled, otherwise the latest one
@@ -55,11 +58,14 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
           </Card>
         </Pressable>
       </Row>
-      <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6 }}>
-        <Tabs options={[['flower', 'Flowers'], ['supply', 'Supplies']] as const} value={tab} onChange={setTab} />
+      <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6, gap: 8 }}>
+        <SearchBox value={q} onChange={setQ} />
+        {!search && <Tabs options={[['flower', 'Flowers'], ['pot', 'Pots'], ['supply', 'Supplies']] as const} value={tab} onChange={setTab} />}
       </View>
       <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 14, paddingBottom: 12 }}>
-        {list.length === 0 && <Btn label={tab === 'flower' ? 'Add your first flower' : 'Add your first supply'} onPress={() => nav.go({ name: 'item', kind: tab })} style={{ margin: 6, flex: 1 }} />}
+        {list.length === 0 && (search
+          ? <T color={C.muted} style={{ margin: 12 }}>Nothing found</T>
+          : <Btn label={tab === 'flower' ? 'Add your first flower' : tab === 'pot' ? 'Add your first pot' : 'Add your first supply'} onPress={() => nav.go({ name: 'item', kind: tab })} style={{ margin: 6, flex: 1 }} />)}
         {list.map((i) => (
           <View key={i.id} style={{ width: '50%', padding: 6 }}>
             {/* tapping the card adds one; holding it edits the item */}

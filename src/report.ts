@@ -3,7 +3,7 @@ import { all, floatFor, items, settings } from './db';
 import { changeOf, dateText, dayKey, figures, summary, timeText } from './logic';
 import { money } from './ui';
 
-export const lowStock = () => items().filter((i) => (i.kind === 'flower' || i.kind === 'supply' || (i.kind === 'extra' && i.price > 0)) && i.qty <= settings().lowAt);
+export const lowStock = () => items().filter((i) => (i.kind === 'flower' || i.kind === 'pot' || i.kind === 'supply' || (i.kind === 'extra' && i.price > 0)) && i.qty <= settings().lowAt);
 
 export function dayReport(now = Date.now()) {
   const sales = all('sales');

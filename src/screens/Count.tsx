@@ -7,12 +7,12 @@ import { Nav } from '../nav';
 import { sync } from '../sync';
 import { Btn, C, Card, Field, Row, T, notify, num } from '../ui';
 
-export default function Count({ nav, tab: first }: { nav: Nav; tab: 'sale' | 'asset' }) {
+export default function Count({ nav, tab: first }: { nav: Nav; tab: 'flower' | 'pot' | 'supply' | 'extra' | 'asset' }) {
   useData();
   const [tab, setTab] = useState(first);
   const [counted, setCounted] = useState<Record<string, string>>({});
   const [focus, setFocus] = useState<string>(); // the item whose box the calculator fills
-  const list = items().filter((i) => (tab === 'asset' ? i.kind === 'asset' : i.kind === 'flower' || i.kind === 'supply' || (i.kind === 'extra' && i.price > 0)));
+  const list = items().filter((i) => (tab === 'extra' ? i.kind === 'extra' && i.price > 0 : i.kind === tab));
   const history = all('counts').filter((c) => c.kind === tab).sort((a, b) => b.at - a.at).slice(0, 5);
 
   const save = () => {
@@ -20,7 +20,7 @@ export default function Count({ nav, tab: first }: { nav: Nav; tab: 'sale' | 'as
     if (!done.length) return notify('Nothing counted yet');
     put('counts', { id: newId(), at: Date.now(), kind: tab, rows: done.map((i) => ({ name: i.name, expected: i.qty, counted: num(counted[i.id]), condition: i.condition })) });
     // for sale items the shelf is the truth; assets keep the number that was handed over
-    if (tab === 'sale') done.forEach((i) => put('items', { ...i, qty: num(counted[i.id]) }));
+    if (tab !== 'asset') done.forEach((i) => put('items', { ...i, qty: num(counted[i.id]) }));
     setCounted({});
     sync();
     notify('Count saved');
@@ -30,10 +30,12 @@ export default function Count({ nav, tab: first }: { nav: Nav; tab: 'sale' | 'as
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Stock count</T><Row><Calculator use={list.some((i) => i.id === focus) ? (n) => setCounted((c) => ({ ...c, [focus!]: String(n) })) : undefined} /><Btn label="Back" onPress={nav.back} /></Row></Row>
       <T size={13} color={C.muted}>{list.find((i) => i.id === focus) ? `Calculator result goes to: ${list.find((i) => i.id === focus)!.name}` : 'Tap a Counted box, then the calculator, to fill it.'}</T>
-      <Row>
-        <Btn style={{ flex: 1 }} label="For sale" kind={tab === 'sale' ? 'on' : 'plain'} onPress={() => { setTab('sale'); setCounted({}); }} />
-        <Btn style={{ flex: 1 }} label="Shop assets" kind={tab === 'asset' ? 'on' : 'plain'} onPress={() => { setTab('asset'); setCounted({}); }} />
-      </Row>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
+        {([['flower', 'Flowers'], ['pot', 'Pots'], ['supply', 'Supplies'], ['extra', 'Shower'], ['asset', 'Assets']] as const).map(([k, label]) => (
+          <Btn key={k} label={label} kind={tab === k ? 'on' : 'plain'} onPress={() => { setTab(k); setCounted({}); setFocus(undefined); }} style={{ paddingHorizontal: 20 }} />
+        ))}
+      </ScrollView>
+      {list.length === 0 && <T color={C.muted}>Nothing here yet.</T>}
       {list.map((i) => {
         const diff = counted[i.id]?.trim() ? num(counted[i.id]) - i.qty : null;
         return (

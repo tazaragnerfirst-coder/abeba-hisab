@@ -20,9 +20,10 @@ export default function Manage({ nav }: { nav: Nav }) {
   useData();
   const links: [string, string, Route | null][] = [
     ['Flowers', 'Photo, name, price, quantity', { name: 'list', kind: 'flower' }],
+    ['Pots', 'Flower pots and vases for sale', { name: 'list', kind: 'pot' }],
     ['Supplies', 'Soil, compost, marble', { name: 'list', kind: 'supply' }],
     ['Shower prices', 'Shower and extras', { name: 'list', kind: 'extra' }],
-    ['Stock count', 'Check what is on the shelf', { name: 'count', tab: 'sale' }],
+    ['Stock count', 'Check what is on the shelf', { name: 'count', tab: 'flower' }],
     ['Shop assets', 'Things in your care', { name: 'list', kind: 'asset' }],
     ['Damaged', 'Dried and broken items with photos', { name: 'damaged' }],
     ['Settings', 'Asking price, backup', { name: 'settings' }],
