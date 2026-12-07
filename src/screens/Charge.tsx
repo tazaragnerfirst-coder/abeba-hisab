@@ -51,7 +51,7 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   const picked = typeof got === 'number' && !options.includes(got) ? 'exact' : got; // the bill changed
   const received = picked === 'exact' ? agreed : picked === 'other' ? num(otherGot) : picked;
   const back = received - agreed;
-  const priceOk = lines.length > 0 && !missing && agreed >= t.min && agreed > 0 && !badTime;
+  const priceOk = lines.length > 0 && !missing && agreed > 0 && !badTime;
 
   const tag = cart.list.find((b) => b.id === id)?.tag ?? '';
   // a short payment can be recorded only after the received amount is typed
@@ -150,7 +150,8 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
         <Btn kind={price === 'other' ? 'on' : 'plain'} label="Other" onPress={() => setPrice('other')} />
       </Row>
       {price === 'other' && <Row><Field label="Price" keyboardType="number-pad" value={otherPrice} onChangeText={setOtherPrice} /></Row>}
-      {!priceOk && lines.length > 0 && <T color={C.red}>{missing ? 'Enter the missing price.' : `The price cannot be below ${money(t.min)}.`}</T>}
+      {missing && lines.length > 0 && <T color={C.red}>Enter the missing price.</T>}
+      {!missing && agreed > 0 && agreed < t.min && <T color={C.muted}>Below minimum ({money(t.min)})</T>}
       <T size={14} color={C.muted}>Money received (cash)</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {(['exact', ...options, 'other'] as const).map((v) => (
