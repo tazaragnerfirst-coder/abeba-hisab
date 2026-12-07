@@ -32,8 +32,8 @@ export default function Manage({ nav }: { nav: Nav }) {
     <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
       <T size={26} bold>Manage</T>
       <Card style={{ paddingVertical: 4 }}>
-        {links.map(([title, sub, to]) => (
-          <Pressable key={title} accessibilityRole="button" onPress={() => to && nav.go(to)} style={{ paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#E0E0E4' }}>
+        {links.map(([title, sub, to], n) => (
+          <Pressable key={title} accessibilityRole="button" onPress={() => to && nav.go(to)} style={{ paddingVertical: 14, borderBottomWidth: n < links.length - 1 ? 1 : 0, borderBottomColor: '#E0E0E4' }}>
             <T size={17} bold>{title}</T>
             <T size={13} color={C.muted}>{sub}</T>
           </Pressable>
