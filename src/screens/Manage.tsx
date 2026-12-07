@@ -1,3 +1,4 @@
+import * as Updates from 'expo-updates';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import app from '../../app.json';
@@ -6,6 +7,7 @@ import { dateText, timeText } from '../logic';
 import { Nav, Route } from '../nav';
 import { handover, share, sms } from '../report';
 import { cloudReady, restore, signIn, sync } from '../sync';
+import { updateNow } from '../update';
 import { Btn, C, Card, Field, Row, T, num } from '../ui';
 
 export function savedText() {
@@ -53,6 +55,8 @@ export function Settings({ nav }: { nav: Nav }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
+  const [note, setNote] = useState('');
+  const { isUpdatePending } = Updates.useUpdates();
   const run = async (job: () => Promise<void>, ok: string) => {
     setMessage('Please wait...');
     try { await job(); setMessage(getMeta('syncError') || ok); } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
@@ -72,6 +76,10 @@ export function Settings({ nav }: { nav: Nav }) {
             <Btn kind="on" label="Sign in" onPress={() => run(() => signIn(email, password), 'Signed in')} />
           </View>)}
       {!!message && <T>{message}</T>}
+      <T size={18} bold style={{ marginTop: 12 }}>App version</T>
+      <T color={C.muted}>{Updates.createdAt ? `Current version from ${dateText(Updates.createdAt.getTime())}, ${timeText(Updates.createdAt.getTime())}` : `Version ${app.expo.version}`}</T>
+      <Btn kind={isUpdatePending ? 'on' : 'plain'} label={isUpdatePending ? 'Update ready: restart now' : 'Check for update'} onPress={() => { setNote('Checking...'); updateNow(isUpdatePending).then(setNote, (e) => setNote(e instanceof Error ? `Could not update: ${e.message}` : 'Could not update')); }} />
+      {!!note && <T>{note}</T>}
     </ScrollView>
   );
 }
