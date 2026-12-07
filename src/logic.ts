@@ -63,24 +63,20 @@ export function ethDate(at: number): EthDate {
 }
 export const dayKey = (at: number) => { const e = ethDate(at); return `${e.year}-${e.month}-${e.day}`; };
 export const dateText = (at: number) => { const e = ethDate(at); return `${WEEKDAYS[new Date(at).getDay()]}, ${MONTHS[e.month - 1]} ${e.day}, ${e.year}`; };
-export const PARTS = ['morning', 'day', 'evening', 'night'] as const;
-export type Part = (typeof PARTS)[number];
-const partOf = (h: number): Part => (h >= 6 && h < 12 ? 'morning' : h >= 12 && h < 18 ? 'day' : h >= 18 ? 'evening' : 'night');
+const partOf = (h: number) => (h >= 6 && h < 12 ? 'morning' : h >= 12 && h < 18 ? 'day' : h >= 18 ? 'evening' : 'night');
 export function timeText(at: number) {
   const d = new Date(at);
   const h = d.getHours();
   return `${((h + 6) % 12) || 12}:${String(d.getMinutes()).padStart(2, '0')} ${partOf(h)}`;
 }
-/** A moment typed in the Ethiopian clock (hour 1-12, minute, part of day) on the day `daysAgo` days back; null if it does not exist. */
-export function atFor(daysAgo: number, hour: number, minute: number, part: Part, now = Date.now()): number | null {
-  if (!(hour >= 1 && hour <= 12) || !(minute >= 0 && minute <= 59)) return null;
-  const h = Array.from({ length: 24 }, (_, i) => i).find((i) => (((i + 6) % 12) || 12) === hour && partOf(i) === part);
-  if (h === undefined) return null;
+/** This moment, `daysAgo` days back (the clock time stays the same). */
+export function dayAt(daysAgo: number, now = Date.now()) {
   const d = new Date(now);
-  d.setHours(h, minute, 0, 0);
   d.setDate(d.getDate() - daysAgo);
   return d.getTime();
 }
+/** Short day for a chip: Sat, Hidar 25 */
+export const shortDay = (at: number) => { const e = ethDate(at); return `${WEEKDAYS[new Date(at).getDay()].slice(0, 3)}, ${MONTHS[e.month - 1]} ${e.day}`; };
 
 // ---- Day summary ----
 export function summary(sales: Sale[], key: string, float: number) {

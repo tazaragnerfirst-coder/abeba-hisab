@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { items, newId, saveSale, settings, useData } from '../db';
 import { SlideButton } from '../slide';
-import { PARTS, Part, Sale, askPrice, atFor, cashOptions, dateText, lineOf, timeText, totals } from '../logic';
+import { Sale, askPrice, cashOptions, dayAt, lineOf, shortDay, totals } from '../logic';
 import { Cart, Nav } from '../nav';
 import { Btn, C, Card, Field, Round, Row, Sheet, T, confirm, money, num } from '../ui';
 import { sync } from '../sync';
@@ -29,14 +29,10 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
     const note = (notes[l.itemId] ?? '').trim();
     return note ? { ...x, note } : x;
   });
-  // when the sale happened; empty = now
+  // which day the sale belongs to: today, or a day in the past (same clock time as now)
   const [when, setWhen] = useState(false);
   const [ago, setAgo] = useState(0);
-  const [hr, setHr] = useState('');
-  const [mi, setMi] = useState('');
-  const [part, setPart] = useState<Part>('day');
-  const past = when ? atFor(ago, num(hr), num(mi), part) : null;
-  const badTime = when && (past === null || past > Date.now());
+  const past = ago > 0 ? dayAt(ago) : null;
   const missing = lines.some((l) => !l.min);
   const t = totals(lines);
   const [price, setPrice] = useState<'ask' | 'min' | 'other'>('ask');
@@ -51,7 +47,7 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   const picked = typeof got === 'number' && !options.includes(got) ? 'exact' : got; // the bill changed
   const received = picked === 'exact' ? agreed : picked === 'other' ? num(otherGot) : picked;
   const back = received - agreed;
-  const priceOk = lines.length > 0 && !missing && agreed > 0 && !badTime;
+  const priceOk = lines.length > 0 && !missing && agreed > 0;
 
   const tag = cart.list.find((b) => b.id === id)?.tag ?? '';
   // a short payment can be recorded only after the received amount is typed
@@ -73,23 +69,15 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
       <Pressable accessibilityRole="button" onPress={() => setWhen(!when)}>
         <Card style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 }}>
           <T color={C.muted}>When</T>
-          <T bold color={badTime ? C.red : C.ink}>{when ? (past ? `${dateText(past)}, ${timeText(past)}` : 'Enter the time') : 'Now ✎'}</T>
+          <T bold>{ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : shortDay(dayAt(ago))} ✎</T>
         </Card>
       </Pressable>
       {when && (
-        <View style={{ gap: 8 }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {[0, 1, 2, 3, 4, 5, 6].map((d) => <Btn key={d} kind={ago === d ? 'on' : 'plain'} label={d === 0 ? 'Today' : d === 1 ? 'Yesterday' : dateText(Date.now() - d * 86400000).split(',')[1].trim().replace(/, \d+$/, '')} onPress={() => setAgo(d)} style={{ paddingHorizontal: 12 }} />)}
-          </View>
-          <Row>
-            <Field label="Hour (1-12)" keyboardType="number-pad" value={hr} onChangeText={setHr} maxLength={2} />
-            <Field label="Minute" keyboardType="number-pad" value={mi} onChangeText={setMi} maxLength={2} />
-          </Row>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {PARTS.map((x) => <Btn key={x} kind={part === x ? 'on' : 'plain'} label={x} onPress={() => setPart(x)} style={{ flex: 1, paddingHorizontal: 6 }} />)}
-          </View>
-          {badTime && hr.trim() !== '' && <T color={C.red}>{past === null ? 'This time does not exist.' : 'This time has not come yet.'}</T>}
-        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
+          {Array.from({ length: 14 }, (_, d) => (
+            <Btn key={d} kind={ago === d ? 'on' : 'plain'} label={d === 0 ? 'Today' : d === 1 ? 'Yesterday' : shortDay(dayAt(d))} onPress={() => { setAgo(d); setWhen(false); }} style={{ paddingHorizontal: 18 }} />
+          ))}
+        </ScrollView>
       )}
       <Card style={{ paddingVertical: 10, paddingHorizontal: 14, gap: 8 }}>
         {bill.map((l, n) => (
