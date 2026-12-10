@@ -4,7 +4,7 @@ import { items, newId, saveSale, settings, useData } from '../db';
 import { SlideButton } from '../slide';
 import { Sale, askPrice, cashOptions, dayAt, lineOf, shortDay, totals } from '../logic';
 import { Cart, Nav } from '../nav';
-import { Btn, C, Card, Field, Round, Row, Sheet, T, confirm, money, num } from '../ui';
+import { Btn, C, Card, Field, Num, Round, Row, Sheet, T, confirm, money, num } from '../ui';
 import { sync } from '../sync';
 
 export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: string }) {
@@ -149,7 +149,7 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
       {picked === 'other' && <Row><Field label="Received" keyboardType="number-pad" value={otherGot} onChangeText={setOtherGot} /></Row>}
       <Card style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10 }}>
         <T size={14} color={C.muted}>{back < 0 ? 'Still needed' : 'Give back'}</T>
-        <T size={40} bold color={back < 0 ? C.red : C.ink}>{money(Math.abs(back))}</T>
+        <Num value={Math.abs(back)} size={40} bold color={back < 0 ? C.red : C.ink} />
       </Card>
       {back > 0 && (
         <Row>

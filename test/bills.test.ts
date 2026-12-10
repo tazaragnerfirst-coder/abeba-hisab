@@ -1,3 +1,4 @@
+import { restoreBill } from '../src/bills.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { NO_BILLS, addLines, addTo, removeOne } from '../src/bills.ts';
@@ -66,4 +67,13 @@ test('a day in the past keeps the clock time', () => {
   assert.equal(y.getHours(), 15);
   assert.equal(y.getMinutes(), 20);
   assert.equal(dayAt(0, now), now);
+});
+test('a removed bill comes back to the same place, other bills stay', () => {
+  const l = (id: string) => ({ itemId: id, name: id, qty: 1, ask: 10, min: 8 });
+  const b = { list: [{ id: 'a', lines: [l('x')] }, { id: 'c', lines: [l('z')] }], active: null, pinned: false };
+  const back = restoreBill(b, { id: 'b', lines: [l('y')] }, 1);
+  assert.deepEqual(back.list.map((x) => x.id), ['a', 'b', 'c']);
+  const again = restoreBill(back, { id: 'b', lines: [l('y'), l('w')] }, 1);
+  assert.equal(again.list.length, 3);
+  assert.equal(again.list[1].lines.length, 2);
 });

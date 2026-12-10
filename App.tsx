@@ -1,16 +1,16 @@
-import { useEffect, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { setupReminders } from './src/reminders';
-import { AppState, BackHandler, KeyboardAvoidingView, Pressable, View } from 'react-native';
+import { Animated, AppState, BackHandler, Easing, KeyboardAvoidingView, Pressable, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Figtree_400Regular, Figtree_700Bold, useFonts } from '@expo-google-fonts/figtree';
 import NetInfo from '@react-native-community/netinfo';
 import * as Updates from 'expo-updates';
 import { StatusBar } from 'expo-status-bar';
-import { Bills, NO_BILLS, addLines, addTo, dropBill, removeOne, setTag } from './src/bills';
+import { Bills, NO_BILLS, addLines, addTo, dropBill, removeOne, restoreBill, setTag } from './src/bills';
 import { getMeta, newId, setMeta } from './src/db';
 import { Cart, Nav, Route } from './src/nav';
 import { sync } from './src/sync';
-import { C, DialogHost, Icon, T } from './src/ui';
+import { C, DialogHost, Icon, T, ToastPill, toast } from './src/ui';
 import Sale from './src/screens/Sale';
 import Charge from './src/screens/Charge';
 import Today from './src/screens/Today';
@@ -31,6 +31,13 @@ async function fetchUpdate() {
   } catch { /* no internet: try again later */ }
 }
 
+/** The new screen slides in a short way and fades in. */
+function Slide({ dir, children }: { dir: number; children: ReactNode }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(t, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
+  return <Animated.View style={{ flex: 1, opacity: t, transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [dir * 48, 0] }) }] }}>{children}</Animated.View>;
+}
+
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({ Figtree_400Regular, Figtree_700Bold });
   const [stack, setStack] = useState<Route[]>([{ name: 'sale' }]);
@@ -39,6 +46,10 @@ export default function App() {
   useEffect(() => { setupReminders(); }, []);
   useEffect(() => { setMeta('bills', JSON.stringify(bills)); }, [bills]);
   const route = stack[stack.length - 1];
+  // which way the new screen comes in: from the right going forward, from the left going back
+  const lastDepth = useRef(stack.length);
+  const dir = stack.length > lastDepth.current ? 1 : stack.length < lastDepth.current ? -1 : 0;
+  useEffect(() => { lastDepth.current = stack.length; });
 
   const nav: Nav = {
     go: (r) => setStack((s) => (r.name === 'sale' || r.name === 'today' || r.name === 'manage' ? [r] : [...s, r])),
@@ -50,8 +61,24 @@ export default function App() {
     add: (lines, own) => { const id = newId(); setBills((b) => addLines(b, lines, id, own)); },
     addTo: (billId, lines) => setBills((b) => addTo(b, billId, lines)),
     setTag: (billId, tag) => setBills((b) => setTag(b, billId, tag)),
-    removeOne: (billId, itemId) => setBills((b) => removeOne(b, billId, itemId)),
+    // taking the last one of an item off a bill can be undone
+    removeOne: (billId, itemId) => {
+      const before = bills.list.find((x) => x.id === billId);
+      const at = bills.list.findIndex((x) => x.id === billId);
+      const line = before?.lines.find((l) => l.itemId === itemId);
+      setBills((b) => removeOne(b, billId, itemId));
+      if (before && line && line.qty === 1) toast(`${line.name} removed`, () => setBills((b) => (b.list.some((x) => x.id === billId) ? addTo(b, billId, [line]) : restoreBill(b, before, at))));
+    },
     drop: (billId) => setBills((b) => dropBill(b, billId)),
+    // the worker removes a whole bill: no question, just an Undo
+    discard: (billId) => {
+      const before = bills.list.find((x) => x.id === billId);
+      const at = bills.list.findIndex((x) => x.id === billId);
+      if (!before) return;
+      const was = bills;
+      setBills((b) => dropBill(b, billId));
+      toast('Bill removed', () => setBills((b) => { const r = restoreBill(b, before, at); return was.active === billId ? { ...r, active: billId, pinned: was.pinned } : r; }));
+    },
     select: (billId) => setBills((b) => ({ ...b, active: billId, pinned: billId !== null })),
   };
 
@@ -104,10 +131,11 @@ export default function App() {
       <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
         <StatusBar style="dark" />
         <DialogHost />
+        <ToastPill />
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
           <View style={{ flex: 1 }}>
             <View style={{ flex: 1, display: route.name === 'sale' ? 'flex' : 'none' }}><Sale nav={nav} cart={cart} /></View>
-            {screen()}
+            {route.name !== 'sale' && <Slide key={`${stack.length}${route.name}`} dir={dir}>{screen()}</Slide>}
           </View>
           {tabs && (
             <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingVertical: 8 }}>

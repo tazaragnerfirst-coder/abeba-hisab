@@ -7,7 +7,7 @@ import { Nav } from '../nav';
 import { Cut, Entry, Paper } from '../receipt';
 import { dayReport, lowStock, share, sms } from '../report';
 import { sync } from '../sync';
-import { Btn, C, Card, Field, Icon, NoteButton, Row, T, confirm, money, num } from '../ui';
+import { Btn, C, Card, Field, Icon, NoteButton, Num, Row, T, confirm, money, num } from '../ui';
 
 export default function Today({ nav }: { nav: Nav }) {
   useData();
@@ -41,7 +41,7 @@ export default function Today({ nav }: { nav: Nav }) {
 
       <Card>
         <T size={14}>Cash you should have</T>
-        <T size={42} bold>{money(s.cash)} <T size={18}>birr</T></T>
+        <T size={42} bold><Num value={s.cash} size={42} bold /> <T size={18}>birr</T></T>
         {s.float > 0 && <T size={13} color={C.muted}>Starting change {money(s.float)}</T>}
         <Row style={{ justifyContent: 'space-between', marginTop: 12 }}>
           {quick.map(([icon, label, press]) => (

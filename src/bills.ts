@@ -23,6 +23,13 @@ export const setTag = (b: Bills, billId: string, tag: string): Bills =>
   ({ ...b, list: b.list.map((x) => (x.id === billId ? { ...x, tag } : x)) });
 export const dropBill = (b: Bills, id: string): Bills =>
   ({ list: b.list.filter((x) => x.id !== id), active: b.active === id ? null : b.active, pinned: b.active === id ? false : b.pinned });
+/** Puts a removed bill (or an earlier version of it) back where it was, without touching other bills. */
+export function restoreBill(b: Bills, bill: Bill, index: number): Bills {
+  const list = b.list.some((x) => x.id === bill.id)
+    ? b.list.map((x) => (x.id === bill.id ? bill : x))
+    : [...b.list.slice(0, index), bill, ...b.list.slice(index)];
+  return { ...b, list };
+}
 export function removeOne(b: Bills, billId: string, itemId: string): Bills {
   const list = b.list.map((x) => (x.id !== billId ? x : { ...x, lines: x.lines.flatMap((l) => (l.itemId !== itemId ? [l] : l.qty > 1 ? [{ ...l, qty: l.qty - 1 }] : [])) }));
   const empty = list.find((x) => x.id === billId && !x.lines.length);

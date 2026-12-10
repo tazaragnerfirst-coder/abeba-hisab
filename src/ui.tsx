@@ -1,24 +1,85 @@
-import { ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Pressable, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
+import { ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Animated, Easing, Modal, Pressable, PressableProps, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 export const C = { bg: '#F1F1F3', card: '#FFFFFF', soft: '#F8F8FA', ink: '#0D0D0F', muted: '#5F6370', line: '#D8D8DC', orange: '#F39230', orangeText: '#A85200', red: '#B3261E' };
 export const F = { regular: 'Figtree_400Regular', bold: 'Figtree_700Bold' };
 
 export function T({ children, size = 15, bold, color = C.ink, style, lines }: { children: ReactNode; size?: number; bold?: boolean; color?: string; style?: any; lines?: number }) {
-  return <Text numberOfLines={lines} style={[{ fontSize: size, color, fontFamily: bold ? F.bold : F.regular }, style]}>{children}</Text>;
+  return <Text numberOfLines={lines} style={[{ fontSize: size, color, fontFamily: bold ? F.bold : F.regular, fontVariant: ['tabular-nums'] }, style]}>{children}</Text>;
 }
 export const Card = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.card, style]}>{children}</View>;
 export const Row = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.row, style]}>{children}</View>;
 
-export function Btn({ label, onPress, kind = 'plain', style, disabled }: { label: string; onPress: () => void; kind?: 'plain' | 'main' | 'on'; style?: StyleProp<ViewStyle>; disabled?: boolean }) {
+// styles that place the button in its row; the rest (look and padding) moves with the press
+const PLACE = ['flex', 'flexGrow', 'flexShrink', 'flexBasis', 'alignSelf', 'margin', 'marginTop', 'marginBottom', 'marginLeft', 'marginRight', 'marginHorizontal', 'marginVertical', 'width', 'position', 'top', 'left', 'right', 'bottom', 'zIndex'];
+/** Pressable that shrinks a little under the finger and springs back. */
+export function Press({ children, style, disabled, onPressIn, onPressOut, ...rest }: PressableProps & { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const v = useRef(new Animated.Value(1)).current;
+  const flat = (StyleSheet.flatten(style) ?? {}) as Record<string, unknown>;
+  const outer: Record<string, unknown> = {}, inner: Record<string, unknown> = {};
+  for (const k of Object.keys(flat)) (PLACE.includes(k) ? outer : inner)[k] = flat[k];
   return (
-    <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
-      style={({ pressed }) => [s.btn, kind === 'main' && s.main, kind === 'on' && s.on, (pressed || disabled) && { opacity: 0.5 }, style]}>
-      <T bold={kind !== 'plain'} size={16} color={kind === 'on' ? '#FFFFFF' : C.ink}>{label}</T>
+    <Pressable {...rest} disabled={disabled} style={outer}
+      onPressIn={(e) => { Animated.spring(v, { toValue: 0.96, speed: 60, bounciness: 0, useNativeDriver: true }).start(); onPressIn?.(e); }}
+      onPressOut={(e) => { Animated.spring(v, { toValue: 1, speed: 24, bounciness: 10, useNativeDriver: true }).start(); onPressOut?.(e); }}>
+      <Animated.View style={[inner, { flexGrow: 1, opacity: disabled ? 0.5 : 1, transform: [{ scale: v }] }]}>{children}</Animated.View>
     </Pressable>
   );
 }
+export function Btn({ label, onPress, kind = 'plain', style, disabled }: { label: string; onPress: () => void; kind?: 'plain' | 'main' | 'on'; style?: StyleProp<ViewStyle>; disabled?: boolean }) {
+  return (
+    <Press accessibilityRole="button" disabled={disabled} onPress={onPress} style={[s.btn, kind === 'main' && s.main, kind === 'on' && s.on, style]}>
+      <T bold={kind !== 'plain'} size={16} color={kind === 'on' ? '#FFFFFF' : C.ink}>{label}</T>
+    </Press>
+  );
+}
+/** A number that rolls to its new value instead of jumping. */
+export function Num({ value, ...p }: { value: number } & Omit<Parameters<typeof T>[0], 'children'>) {
+  const [shown, setShown] = useState(value);
+  const at = useRef(value);
+  useEffect(() => {
+    const a = new Animated.Value(at.current);
+    const id = a.addListener(({ value: v }) => { at.current = v; setShown(v); });
+    Animated.timing(a, { toValue: value, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(() => { at.current = value; setShown(value); });
+    return () => { a.removeListener(id); a.stopAnimation(); };
+  }, [value]);
+  return <T {...p}>{money(shown)}</T>;
+}
+
+// A short message at the bottom with an Undo, for things that are easy to remove by mistake.
+type Toast = { id: number; text: string; undo: () => void };
+let toastNow: Toast | null = null;
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+const toastListeners = new Set<() => void>();
+const toastEmit = () => toastListeners.forEach((f) => f());
+export function toast(text: string, undo: () => void) {
+  clearTimeout(toastTimer);
+  toastNow = { id: Date.now(), text, undo };
+  toastEmit();
+  toastTimer = setTimeout(() => { toastNow = null; toastEmit(); }, 5000);
+}
+/** Draws the current message. `top` puts it at the top instead (used above popups, where the bottom is covered). */
+export function ToastPill({ top }: { top?: boolean }) {
+  const cur = useSyncExternalStore((f) => { toastListeners.add(f); return () => { toastListeners.delete(f); }; }, () => toastNow);
+  const last = useRef<Toast | null>(null);
+  const t = useRef(new Animated.Value(0)).current;
+  if (cur) last.current = cur;
+  useEffect(() => { Animated.timing(t, { toValue: cur ? 1 : 0, duration: 200, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, [cur?.id]);
+  const m = cur ?? last.current;
+  if (!m) return null;
+  return (
+    <Animated.View pointerEvents={cur ? 'auto' : 'none'} style={[{ position: 'absolute', left: 16, right: 16, alignItems: 'center', opacity: t, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [top ? -12 : 12, 0] }) }] }, top ? { top: 48 } : { bottom: 100 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18, backgroundColor: C.ink, borderRadius: 26, paddingLeft: 20, paddingRight: 8, minHeight: 52 }}>
+        <T color="#FFFFFF">{m.text}</T>
+        <Pressable accessibilityRole="button" accessibilityLabel="Undo" hitSlop={8} onPress={() => { clearTimeout(toastTimer); toastNow = null; toastEmit(); m.undo(); }} style={{ paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' }}>
+          <T bold color={C.orange}>Undo</T>
+        </Pressable>
+      </View>
+    </Animated.View>
+  );
+}
+
 /** Bottom card: the dark layer fades in place while only the card slides up. `visible` is for windows that stay in the tree. */
 export function Popup({ visible = true, close, children, style }: { visible?: boolean; close: () => void; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const t = useRef(new Animated.Value(0)).current;
@@ -40,6 +101,7 @@ export function Popup({ visible = true, close, children, style }: { visible?: bo
         <Animated.View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.4)', opacity: t }}>
           <Pressable accessibilityLabel="Close" style={{ flex: 1 }} onPress={dismiss} />
         </Animated.View>
+        <ToastPill top />
         <Animated.View style={[{ maxHeight: '85%', backgroundColor: C.bg, borderTopLeftRadius: 34, borderTopRightRadius: 34, padding: 20, gap: 12, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }] }, style]}>{children}</Animated.View>
       </View>
     </Modal>
@@ -70,9 +132,9 @@ export function DialogHost() {
           {a.text ? <T color={C.muted}>{a.text}</T> : null}
           {a.yes ? (
             <>
-              <Pressable accessibilityRole="button" onPress={() => end(a.yes)} style={({ pressed }) => [s.btn, { backgroundColor: a.danger ? C.red : C.orange }, pressed && { opacity: 0.5 }]}>
+              <Press accessibilityRole="button" onPress={() => end(a.yes)} style={[s.btn, { backgroundColor: a.danger ? C.red : C.orange, borderColor: a.danger ? C.red : C.orange }]}>
                 <T bold size={16} color={a.danger ? '#FFFFFF' : C.ink}>Yes</T>
-              </Pressable>
+              </Press>
               <Btn label="No" onPress={() => end()} />
             </>
           ) : <Btn kind="main" label="OK" onPress={() => end()} />}
@@ -93,10 +155,10 @@ export function SearchBox({ value, onChange }: { value: string; onChange: (v: st
 /** Round − or + button. */
 export function Round({ sign, label, onPress, dark }: { sign: '−' | '+'; label: string; onPress: () => void; dark?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-      style={({ pressed }) => [{ width: 44, height: 44, borderRadius: 22, backgroundColor: dark ? C.ink : C.bg, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.5 }]}>
+    <Press accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
+      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: dark ? C.ink : C.bg, alignItems: 'center', justifyContent: 'center' }}>
       <T size={22} color={dark ? '#FFFFFF' : C.ink}>{sign}</T>
-    </Pressable>
+    </Press>
   );
 }
 export function Field({ label, ...props }: TextInputProps & { label: string }) {

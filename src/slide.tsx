@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, PanResponder, Pressable, View } from 'react-native';
+import { Animated, Easing, PanResponder, Pressable, View } from 'react-native';
 import { C, T } from './ui';
 
 const KNOB = 54;
@@ -48,7 +48,7 @@ export function Tabs<K extends string>({ options, value, onChange }: { options: 
   useEffect(() => {
     if (!each) return;
     if (!placed.current) { placed.current = true; x.setValue(index * each); return; } // first time: no movement
-    Animated.timing(x, { toValue: index * each, duration: 180, useNativeDriver: true }).start();
+    Animated.timing(x, { toValue: index * each, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [index, each]);
 
   return (

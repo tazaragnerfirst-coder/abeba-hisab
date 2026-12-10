@@ -7,5 +7,5 @@ export type Route =
 export type Nav = { go: (r: Route) => void; back: () => void; home: () => void };
 export type Cart = Bills & {
   add: (lines: Line[], own?: boolean) => void; removeOne: (billId: string, itemId: string) => void; addTo: (billId: string, lines: Line[]) => void; setTag: (billId: string, tag: string) => void;
-  drop: (billId: string) => void; select: (billId: string | null) => void;
+  drop: (billId: string) => void; discard: (billId: string) => void; select: (billId: string | null) => void;
 };

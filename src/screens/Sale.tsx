@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { Image, Pressable, ScrollView, View } from 'react-native';
 import Calculator from '../calculator';
 import { items, settings, useData } from '../db';
 import { Item, Line, askPrice, dateText, describe, lineOf as toLine, totals } from '../logic';
 import { Cart, Nav } from '../nav';
 import { Tabs } from '../slide';
-import { Btn, C, Card, Icon, NoteButton, Round, Row, SearchBox, Sheet, T, confirm, money } from '../ui';
+import { Btn, C, Card, Icon, NoteButton, Num, Round, Row, SearchBox, Sheet, T, confirm, money } from '../ui';
 
 const STEP = { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' } as const;
 
@@ -20,7 +20,9 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
   const wash = all.find((i) => i.id === 'shower')!;
   const search = q.trim().toLowerCase();
   // while searching, look through flowers, pots and supplies together
-  const list = all.filter((i) => (search ? (i.kind === 'flower' || i.kind === 'pot' || i.kind === 'supply') && i.name.toLowerCase().includes(search) : i.kind === tab)).sort((a, b) => b.sold - a.sold || a.name.localeCompare(b.name));
+  // the white marker moves at once; the cards below follow a moment later
+  const shownTab = useDeferredValue(tab);
+  const list = all.filter((i) => (search ? (i.kind === 'flower' || i.kind === 'pot' || i.kind === 'supply') && i.name.toLowerCase().includes(search) : i.kind === shownTab)).sort((a, b) => b.sold - a.sold || a.name.localeCompare(b.name));
   const current = cart.list.find((b) => b.id === cart.active);
   const inCart = (id: string) => current?.lines.find((l) => l.itemId === id)?.qty ?? 0;
   // the bottom bar shows the bill being filled, otherwise the latest one
@@ -100,7 +102,7 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
       {cart.list.length > 0 && (
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 16, marginTop: 4, padding: 8, borderRadius: 34 }}>
           <Pressable accessibilityRole="button" accessibilityLabel="Show all bills" onPress={() => setSheet('bills')} style={{ flex: 1, paddingHorizontal: 12, minHeight: 54, justifyContent: 'center' }}>
-            <T size={shown ? 24 : 17} bold>{shown ? `${amount(shown.lines)} birr` : 'New customer'}</T>
+            <T size={shown ? 24 : 17} bold>{shown ? (shown.lines.some((l) => !l.min) ? '? birr' : <><Num value={totals(shown.lines).ask} size={24} bold /> birr</>) : 'New customer'}</T>
             <T size={13} color={C.muted} lines={1}>{shown ? `${shown.tag || `Bill ${cart.list.indexOf(shown) + 1} of ${cart.list.length}`} ▴ ${describe(shown.lines)}` : `Tap an item · ${cart.list.length} open ▴`}</T>
           </Pressable>
           {shown && <Btn kind="main" label="Charge" onPress={() => charge(shown.id)} style={{ paddingHorizontal: 26 }} />}
@@ -118,7 +120,7 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
                   <T size={13} color={C.muted}>{b.tag || `Bill ${n + 1}`} · {describe(b.lines)}</T>
                   <T size={22} bold>{amount(b.lines)}</T>
                 </Pressable>
-                <Btn label="✕" onPress={() => confirm('Remove this bill?', () => cart.drop(b.id))} style={{ minHeight: 44 }} />
+                <Btn label="✕" onPress={() => cart.discard(b.id)} style={{ minHeight: 44 }} />
                 <Btn kind="main" label="Charge" onPress={() => charge(b.id)} style={{ minHeight: 48 }} />
               </Card>
             ))}
