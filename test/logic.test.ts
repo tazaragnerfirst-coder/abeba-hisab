@@ -21,11 +21,14 @@ test('cash in hand', () => {
   const sale = (o: Partial<Sale>): Sale => ({ id: 'x', at: at(2026, 11, 27), lines: [], agreed: 0, received: 0, change: 'returned', method: 'cash', ...o });
   const s = summary([
     sale({ agreed: 1100, received: 1135, change: 'left' }),
-    sale({ agreed: 400, received: 400, method: 'telebirr' }),
+    sale({ agreed: 400, received: 390, method: 'telebirr' }),
+    sale({ agreed: 300, received: 300, method: 'bank' }),
     sale({ agreed: 180, received: 200, change: 'forgot' }),
     sale({ agreed: 999, received: 999, cancelledAt: 1 }),
     sale({ at: at(2026, 11, 26), agreed: 90, received: 100, change: 'forgot', returnedAt: at(2026, 11, 27) }),
   ], '2019-3-18', 200);
-  assert.equal(s.total, 1680);
-  assert.equal(s.cash, 200 + 1680 - 400 + 35 + 20 - 10);
+  assert.equal(s.total, 1980);
+  assert.equal(s.telebirr, 390);
+  assert.equal(s.bank, 300);
+  assert.equal(s.cash, 200 + 1980 - 700 + 35 + 20 - 10);
 });

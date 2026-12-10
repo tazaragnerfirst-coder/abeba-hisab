@@ -2,7 +2,7 @@
 export type Kind = 'flower' | 'pot' | 'supply' | 'shower' | 'extra' | 'asset';
 export type Item = { id: string; kind: Kind; name: string; price: number; qty: number; sold: number; unit?: string; photo?: string; condition?: 'OK' | 'Damaged' | 'Missing'; since?: number; deleted?: boolean };
 export type Line = { itemId: string; name: string; qty: number; ask: number; min: number; note?: string; was?: number };
-export type Sale = { id: string; at: number; lines: Line[]; agreed: number; received: number; change: 'returned' | 'left' | 'forgot'; method: 'cash' | 'telebirr'; returnedAt?: number; cancelledAt?: number; short?: number; shortPaidAt?: number; tag?: string };
+export type Sale = { id: string; at: number; lines: Line[]; agreed: number; received: number; change: 'returned' | 'left' | 'forgot'; method: 'cash' | 'telebirr' | 'bank'; returnedAt?: number; cancelledAt?: number; short?: number; shortPaidAt?: number; tag?: string };
 export type Move = { id: string; at: number; itemId: string; name: string; type: 'in' | 'out' | 'damaged' | 'adjust'; qty: number; photo?: string; note?: string }; // adjust: qty is the signed change
 export type Note = { id: string; at: number; text: string; photo?: string; deleted?: boolean };
 export type Settings = { id: string; markup: number; lowAt: number };
@@ -26,10 +26,10 @@ export const describe = (lines: Line[]) => lines.map((l) => (l.qty > 1 ? `${l.na
 
 /** The day's figures for the screens and the report; empty (zero) ones are left out. */
 export function figures(s: ReturnType<typeof summary>): [string, number][] {
-  const rows: [string, number][] = [['Starting change', s.float], [`Sales (${s.count})`, s.total], ['Extra above minimum', s.extra], ['Change left by customers', s.left], ['Forgotten change', s.forgot], ['Returned to customers', s.returned], ['Telebirr', s.telebirr], ['Short (not paid)', s.short], ['Short paid back', s.shortPaid]];
+  const rows: [string, number][] = [['Starting change', s.float], [`Sales (${s.count})`, s.total], ['Extra above minimum', s.extra], ['Change left by customers', s.left], ['Forgotten change', s.forgot], ['Returned to customers', s.returned], ['Telebirr', s.telebirr], ['Bank', s.bank], ['Short (not paid)', s.short], ['Short paid back', s.shortPaid]];
   return rows.filter(([, v]) => v !== 0);
 }
-export const howPaid = (s: Sale) => (s.cancelledAt ? 'Cancelled' : s.method === 'telebirr' ? 'Telebirr' : s.short ? `Cash · short ${s.short}${s.shortPaidAt ? ' (paid)' : ''}` : 'Cash') + (s.tag ? ` · ${s.tag}` : '');
+export const howPaid = (s: Sale) => (s.cancelledAt ? 'Cancelled' : s.method === 'telebirr' ? 'Telebirr' : s.method === 'bank' ? 'Bank' : s.short ? `Cash · short ${s.short}${s.shortPaidAt ? ' (paid)' : ''}` : 'Cash') + (s.tag ? ` · ${s.tag}` : '');
 
 /** Damaged records of the same name, added up; newest first. */
 export function groupDamaged(moves: Move[], nameOf: (m: Move) => string) {
@@ -88,9 +88,12 @@ export function summary(sales: Sale[], key: string, float: number) {
   const left = sum(today, (s) => (s.change === 'left' ? changeOf(s) : 0));
   const forgot = sum(today, (s) => (s.change === 'forgot' ? changeOf(s) : 0));
   const returned = sum(live.filter((s) => s.change === 'forgot' && s.returnedAt && dayKey(s.returnedAt) === key), changeOf);
-  const telebirr = sum(today.filter((s) => s.method === 'telebirr'), (s) => s.agreed);
+  // what arrived by transfer is the amount received; it is not in the drawer, whatever its size
+  const telebirr = sum(today.filter((s) => s.method === 'telebirr'), (s) => s.received);
+  const bank = sum(today.filter((s) => s.method === 'bank'), (s) => s.received);
+  const transferred = sum(today.filter((s) => s.method !== 'cash'), (s) => s.agreed);
   // paid less than agreed: not in the drawer until the customer brings it
   const short = sum(today, (s) => s.short ?? 0);
   const shortPaid = sum(live.filter((s) => s.shortPaidAt && dayKey(s.shortPaidAt) === key), (s) => s.short ?? 0);
-  return { count: today.length, total, extra, left, forgot, returned, telebirr, float, short, shortPaid, cash: float + total - telebirr + left + forgot - returned - short + shortPaid };
+  return { count: today.length, total, extra, left, forgot, returned, telebirr, bank, float, short, shortPaid, cash: float + total - transferred + left + forgot - returned - short + shortPaid };
 }

@@ -40,6 +40,7 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   const [got, setGot] = useState<number | 'exact' | 'other'>('exact');
   const [otherGot, setOtherGot] = useState('');
   const [change, setChange] = useState<Sale['change']>('returned');
+  const [paidIn, setPaidIn] = useState(''); // what arrived by transfer; empty = the agreed price
   const saved = useRef(false);
 
   const agreed = price === 'ask' ? t.ask : price === 'min' ? t.min : num(otherPrice);
@@ -56,7 +57,7 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   const done = (method: Sale['method'], short = 0) => {
     if (saved.current) return; // a double tap must not record the sale twice
     saved.current = true;
-    saveSale({ id: newId(), at: past ?? Date.now(), lines, agreed, method, received: method === 'cash' ? received : agreed, change: method === 'cash' && back > 0 ? change : 'returned', short: short || undefined, tag: tag.trim() || undefined });
+    saveSale({ id: newId(), at: past ?? Date.now(), lines, agreed, method, received: method === 'cash' ? received : paidIn.trim() ? num(paidIn) : agreed, change: method === 'cash' && back > 0 ? change : 'returned', short: short || undefined, tag: tag.trim() || undefined });
     cart.drop(id);
     nav.home();
     sync();
@@ -159,7 +160,9 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
       )}
       {canShort && <Btn kind="on" label={`Accept as short · ${money(-back)}`} onPress={() => confirm(`Record ${money(-back)} birr as not paid?`, () => done('cash', -back))} />}
       <SlideButton label="Slide: Done · Cash" color={C.orange} disabled={!priceOk || back < 0} onDone={() => done('cash')} />
+      <Row><Field label="Transfer received (only if not the full price)" keyboardType="number-pad" value={paidIn} onChangeText={setPaidIn} placeholder={money(agreed)} /></Row>
       <SlideButton label="Slide: Done · Telebirr" color={C.ink} disabled={!priceOk} onDone={() => done('telebirr')} />
+      <SlideButton label="Slide: Done · Bank" color={C.ink} disabled={!priceOk} onDone={() => done('bank')} />
     </ScrollView>
   );
 }

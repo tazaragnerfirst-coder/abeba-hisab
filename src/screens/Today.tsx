@@ -18,7 +18,7 @@ export default function Today({ nav }: { nav: Nav }) {
   const [float, setFloat] = useState<string | null>(null);
   const owed = sales.filter((x) => !x.cancelledAt && x.change === 'forgot' && !x.returnedAt);
   const unpaid = sales.filter((x) => !x.cancelledAt && x.short && !x.shortPaidAt);
-  const brief = figures(s).filter(([k]) => k.startsWith('Sales') || ['Telebirr', 'Change left by customers', 'Short (not paid)'].includes(k));
+  const brief = figures(s).filter(([k]) => k.startsWith('Sales') || ['Telebirr', 'Bank', 'Change left by customers', 'Short (not paid)'].includes(k));
   const recent = sales.filter((x) => dayKey(x.at) === key).sort((a, b) => b.at - a.at).slice(0, 3);
   const low = lowStock();
   let open = 0;

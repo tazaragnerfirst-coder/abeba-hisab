@@ -29,7 +29,7 @@ export default function SaleView({ nav, id }: { nav: Nav; id: string }) {
         <Cut />
         {asked !== sale.agreed && <Entry label="Asked" value={money(asked)} />}
         <Entry label="Total" value={money(sale.agreed)} />
-        {sale.method === 'cash' && <Entry label="Received" value={money(sale.received)} />}
+        {(sale.method === 'cash' || sale.received !== sale.agreed) && <Entry label="Received" value={money(sale.received)} />}
         {change > 0 && <Entry label={sale.returnedAt ? 'Change returned later' : CHANGE[sale.change]} value={money(change)} />}
         {sale.short ? <Entry label={sale.shortPaidAt ? 'Short, paid later' : 'Short (not paid)'} value={money(sale.short)} /> : null}
       </Paper>
