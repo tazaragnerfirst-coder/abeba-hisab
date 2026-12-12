@@ -8,7 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Nav, Route } from '../nav';
 import { Slide } from '../slide';
 import { syncAll } from '../sync';
-import { fetchUpdate } from '../update';
+import { fetchUpdate, restartIfReady } from '../update';
 import { C, DialogHost, Icon, T, ToastPill } from '../ui';
 import History from '../screens/History';
 import SaleView from '../screens/SaleView';
@@ -33,6 +33,10 @@ export default function OwnerApp() {
   const lastDepth = useRef(stack.length);
   const dir = stack.length > lastDepth.current ? 1 : stack.length < lastDepth.current ? -1 : 0;
   useEffect(() => { lastDepth.current = stack.length; });
+  // a new version starts by itself, but only when no form is open
+  const idle = useRef(true);
+  idle.current = stack.length === 1;
+  useEffect(() => { if (idle.current) restartIfReady(); }, [stack.length]);
 
   const nav: Nav = {
     go: (r) => setStack((s) => (ROOTS.includes(r.name) ? [r] : [...s, r])),
@@ -50,8 +54,8 @@ export default function OwnerApp() {
   });
   useEffect(() => {
     syncAll();
-    const net = NetInfo.addEventListener((s) => { if (s.isConnected) { syncAll(); fetchUpdate(); } });
-    const app = AppState.addEventListener('change', (s) => { if (s === 'active') syncAll(); });
+    const net = NetInfo.addEventListener((s) => { if (s.isConnected) { syncAll(); fetchUpdate().then((r) => r && idle.current && restartIfReady()); } });
+    const app = AppState.addEventListener('change', (s) => { if (s === 'active') { syncAll(); fetchUpdate().then((r) => r && idle.current && restartIfReady()); } });
     const timer = setInterval(syncAll, 2 * 60 * 1000);
     return () => { net(); app.remove(); clearInterval(timer); };
   }, []);

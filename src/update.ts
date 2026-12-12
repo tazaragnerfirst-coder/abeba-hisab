@@ -13,10 +13,18 @@ export async function updateNow(pending: boolean): Promise<string> {
   return 'Restarting...';
 }
 
-/** Downloads a new version quietly; it is used the next time the app opens. */
+let ready = false;
+
+/** Downloads a new version quietly. Returns true when one is ready to start. */
 export async function fetchUpdate() {
-  if (!updatesOn()) return;
+  if (!updatesOn()) return false;
   try {
-    if ((await Updates.checkForUpdateAsync()).isAvailable) await Updates.fetchUpdateAsync();
+    if (!ready && (await Updates.checkForUpdateAsync()).isAvailable) { await Updates.fetchUpdateAsync(); ready = true; }
   } catch { /* no internet: try again later */ }
+  return ready;
+}
+
+/** Starts the downloaded version. Call it only when nothing is being typed (the first screen, no form open). Open bills are kept on the phone. */
+export function restartIfReady() {
+  if (ready) Updates.reloadAsync().catch(() => {});
 }
