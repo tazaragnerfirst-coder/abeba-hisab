@@ -1,15 +1,18 @@
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { setupReminders } from './src/reminders';
-import { Animated, AppState, BackHandler, Easing, KeyboardAvoidingView, Pressable, View } from 'react-native';
+import { AppState, BackHandler, KeyboardAvoidingView, Pressable, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Figtree_400Regular, Figtree_700Bold, useFonts } from '@expo-google-fonts/figtree';
 import NetInfo from '@react-native-community/netinfo';
-import * as Updates from 'expo-updates';
 import { StatusBar } from 'expo-status-bar';
 import { Bills, NO_BILLS, addLines, addTo, dropBill, removeOne, restoreBill, setTag } from './src/bills';
 import { getMeta, newId, setMeta } from './src/db';
 import { Cart, Nav, Route } from './src/nav';
-import { sync } from './src/sync';
+import { syncAll } from './src/sync';
+import { Slide } from './src/slide';
+import { fetchUpdate } from './src/update';
+import { OWNER } from './src/variant';
+import OwnerApp from './src/owner/OwnerApp';
 import { C, DialogHost, Icon, T, ToastPill, toast } from './src/ui';
 import Sale from './src/screens/Sale';
 import Charge from './src/screens/Charge';
@@ -23,22 +26,7 @@ import Count from './src/screens/Count';
 import Damaged from './src/screens/Damaged';
 import { NoteEdit, Notes } from './src/screens/Notes';
 
-/** Downloads a new version quietly; it is used the next time the app opens. */
-async function fetchUpdate() {
-  if (__DEV__ || !Updates.isEnabled) return;
-  try {
-    if ((await Updates.checkForUpdateAsync()).isAvailable) await Updates.fetchUpdateAsync();
-  } catch { /* no internet: try again later */ }
-}
-
-/** The new screen slides in a short way and fades in. */
-function Slide({ dir, children }: { dir: number; children: ReactNode }) {
-  const t = useRef(new Animated.Value(0)).current;
-  useEffect(() => { Animated.timing(t, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
-  return <Animated.View style={{ flex: 1, opacity: t, transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [dir * 48, 0] }) }] }}>{children}</Animated.View>;
-}
-
-export default function App() {
+function WorkerApp() {
   const [fontsLoaded, fontError] = useFonts({ Figtree_400Regular, Figtree_700Bold });
   const [stack, setStack] = useState<Route[]>([{ name: 'sale' }]);
   // open bills stay on the phone, so closing the app does not lose them
@@ -92,9 +80,9 @@ export default function App() {
   });
 
   useEffect(() => {
-    const net = NetInfo.addEventListener((s) => { if (s.isConnected) { sync(); fetchUpdate(); } });
-    const app = AppState.addEventListener('change', (s) => { if (s === 'active') sync(); });
-    const timer = setInterval(sync, 5 * 60 * 1000);
+    const net = NetInfo.addEventListener((s) => { if (s.isConnected) { syncAll(); fetchUpdate(); } });
+    const app = AppState.addEventListener('change', (s) => { if (s === 'active') syncAll(); });
+    const timer = setInterval(syncAll, 5 * 60 * 1000);
     return () => { net(); app.remove(); clearInterval(timer); };
   }, []);
 
@@ -150,4 +138,8 @@ export default function App() {
       </SafeAreaView>
     </SafeAreaProvider>
   );
+}
+
+export default function App() {
+  return OWNER ? <OwnerApp /> : <WorkerApp />;
 }

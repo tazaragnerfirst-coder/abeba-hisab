@@ -12,3 +12,11 @@ export async function updateNow(pending: boolean): Promise<string> {
   await Updates.reloadAsync();
   return 'Restarting...';
 }
+
+/** Downloads a new version quietly; it is used the next time the app opens. */
+export async function fetchUpdate() {
+  if (!updatesOn()) return;
+  try {
+    if ((await Updates.checkForUpdateAsync()).isAvailable) await Updates.fetchUpdateAsync();
+  } catch { /* no internet: try again later */ }
+}

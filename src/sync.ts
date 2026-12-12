@@ -41,7 +41,7 @@ export async function restore() {
   const auth = { Authorization: `Bearer ${await token()}` };
   let page = '';
   do {
-    const r = await call(`${base()}?pageSize=20${page ? `&pageToken=${page}` : ''}`, { headers: auth });
+    const r = await call(`${base()}?pageSize=300${page ? `&pageToken=${page}` : ''}`, { headers: auth });
     const rows: Row[] = (r.documents ?? []).map((d: any) => {
       const [coll, id] = d.name.split('/').pop().split('__');
       return { coll: coll as Coll, id, json: d.fields.j.stringValue, updatedAt: Number(d.fields.u.integerValue) };
@@ -77,3 +77,26 @@ export async function sync() {
     setMeta('syncError', e instanceof Error ? e.message : String(e)); // data stays on the phone and is retried
   } finally { running = false; }
 }
+
+/** Brings in what changed in the cloud since the last time (the other phone's work). Only changed rows are read, so it is cheap to repeat. */
+export async function pull() {
+  if (!cloudReady || !getMeta('refresh') || !getMeta('uid')) return;
+  try {
+    const since = Number(getMeta('pulledAt') ?? 0);
+    const parent = base().replace(/\/docs$/, '');
+    const r = await call(`${parent}:runQuery`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'docs' }], where: { fieldFilter: { field: { fieldPath: 'u' }, op: 'GREATER_THAN', value: { integerValue: String(since) } } } } }),
+    });
+    const rows: Row[] = (r as any[]).filter((x) => x.document).map((x) => {
+      const d = x.document;
+      const [coll, id] = d.name.split('/').pop().split('__');
+      return { coll: coll as Coll, id, json: d.fields.j.stringValue, updatedAt: Number(d.fields.u.integerValue) };
+    });
+    if (rows.length) { mergeRemote(rows); setMeta('pulledAt', String(Math.max(since, ...rows.map((x) => x.updatedAt)))); }
+  } catch { /* no internet: try again later */ }
+}
+
+/** Sends our changes first, then fetches the other phone's, so nothing of ours is overwritten. */
+export async function syncAll() { await sync(); await pull(); }

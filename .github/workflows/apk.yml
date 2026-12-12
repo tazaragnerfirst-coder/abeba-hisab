@@ -9,6 +9,13 @@ permissions:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    # two apps from one code base: the worker app and the owner app
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [worker, owner]
+    env:
+      APP_VARIANT: ${{ matrix.variant }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,9 +40,9 @@ jobs:
             -Pandroid.injected.signing.key.alias=abeba \
             -Pandroid.injected.signing.key.password="$PASSWORD"
           "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk | grep "O=byTaza"
-      - run: cp android/app/build/outputs/apk/release/app-release.apk abeba-hisab.apk
+      - run: cp android/app/build/outputs/apk/release/app-release.apk ${{ matrix.variant == 'owner' && 'abeba-owner.apk' || 'abeba-hisab.apk' }}
       - name: Publish download link
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release view apk-latest >/dev/null 2>&1 || gh release create apk-latest --title "Latest APK" --notes "Download and install."
-          gh release upload apk-latest abeba-hisab.apk --clobber
+          gh release view apk-latest >/dev/null 2>&1 || gh release create apk-latest --title "Latest APK" --notes "Download and install." || true
+          gh release upload apk-latest ${{ matrix.variant == 'owner' && 'abeba-owner.apk' || 'abeba-hisab.apk' }} --clobber

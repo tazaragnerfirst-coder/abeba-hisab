@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, PanResponder, Pressable, View } from 'react-native';
 import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { C, T } from './ui';
@@ -82,4 +82,11 @@ function Drop({ w, glow }: { w: number; glow: string }) {
       <Rect x={w * 0.16} y={1} width={w * 0.68} height={3} rx={1.5} fill="url(#glow)" />
     </Svg>
   );
+}
+
+/** The new screen slides in a short way and fades in. */
+export function Slide({ dir, children }: { dir: number; children: ReactNode }) {
+  const t = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(t, { toValue: 1, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(); }, []);
+  return <Animated.View style={{ flex: 1, opacity: t, transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [dir * 48, 0] }) }] }}>{children}</Animated.View>;
 }

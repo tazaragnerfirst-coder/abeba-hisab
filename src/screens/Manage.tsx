@@ -18,9 +18,9 @@ export function savedText() {
   return at ? `Last saved online: ${dateText(at)}, ${timeText(at)}` : 'Not saved online yet';
 }
 
-export default function Manage({ nav }: { nav: Nav }) {
+export default function Manage({ nav, owner }: { nav: Nav; owner?: boolean }) {
   useData();
-  const links: [string, string, Route | null][] = [
+  const rows: [string, string, Route | null][] = [
     ['Flowers', 'Photo, name, price, quantity', { name: 'list', kind: 'flower' }],
     ['Pots', 'Flower pots and vases for sale', { name: 'list', kind: 'pot' }],
     ['Supplies', 'Soil, compost, marble', { name: 'list', kind: 'supply' }],
@@ -30,9 +30,10 @@ export default function Manage({ nav }: { nav: Nav }) {
     ['Damaged', 'Dried and broken items with photos', { name: 'damaged' }],
     ['Settings', 'Asking price, backup', { name: 'settings' }],
   ];
+  const links = owner ? rows.filter(([t]) => t !== 'Settings') : rows; // the owner has Settings as its own tab
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
-      <T size={26} bold>Manage</T>
+      <T size={26} bold>{owner ? 'Items' : 'Manage'}</T>
       <Card style={{ paddingVertical: 4 }}>
         {links.map(([title, sub, to], n) => (
           <Pressable key={title} accessibilityRole="button" onPress={() => to && nav.go(to)} style={{ paddingVertical: 14, borderBottomWidth: n < links.length - 1 ? 1 : 0, borderBottomColor: '#E0E0E4' }}>

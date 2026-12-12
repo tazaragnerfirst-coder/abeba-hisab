@@ -17,3 +17,8 @@ jobs:
       - run: npm test
       - if: env.EXPO_TOKEN != ''
         run: npx --yes eas-cli@latest update --channel production --environment production --message "$(git log -1 --pretty=%s)" --non-interactive
+      - name: Send owner app update
+        if: env.EXPO_TOKEN != ''
+        env:
+          APP_VARIANT: owner
+        run: npx --yes eas-cli@latest update --channel owner --environment production --message "$(git log -1 --pretty=%s)" --non-interactive

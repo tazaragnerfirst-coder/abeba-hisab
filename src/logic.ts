@@ -97,3 +97,40 @@ export function summary(sales: Sale[], key: string, float: number) {
   const shortPaid = sum(live.filter((s) => s.shortPaidAt && dayKey(s.shortPaidAt) === key), (s) => s.short ?? 0);
   return { count: today.length, total, extra, left, forgot, returned, telebirr, bank, float, short, shortPaid, cash: float + total - transferred + left + forgot - returned - short + shortPaid };
 }
+
+// ---- Owner figures ----
+export type Period = 'today' | 'week' | 'month';
+
+/** Sales that fall inside the period (cancelled sales are left out). */
+export function inPeriod(sales: Sale[], period: Period, now = Date.now()): Sale[] {
+  const live = sales.filter((s) => !s.cancelledAt);
+  if (period === 'today') return live.filter((s) => dayKey(s.at) === dayKey(now));
+  if (period === 'week') {
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - 6);
+    return live.filter((s) => s.at >= start.getTime());
+  }
+  const e = ethDate(now);
+  return live.filter((s) => { const x = ethDate(s.at); return x.year === e.year && x.month === e.month; });
+}
+
+/** What was sold in the period and how it was paid. `cash` is what was taken in cash, not what is in the drawer. */
+export function periodStats(list: Sale[]) {
+  const by = (m: Sale['method']) => list.filter((s) => s.method === m).reduce((a, s) => a + (m === 'cash' ? s.agreed : s.received), 0);
+  const count = new Map<string, number>();
+  for (const s of list) for (const l of s.lines) count.set(l.name, (count.get(l.name) ?? 0) + l.qty);
+  const top = [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8);
+  return { count: list.length, total: list.reduce((a, s) => a + s.agreed, 0), cash: by('cash'), telebirr: by('telebirr'), bank: by('bank'), top };
+}
+
+/** Total sales for each of the last `n` days, oldest first. */
+export function lastDays(sales: Sale[], n: number, now = Date.now()) {
+  return Array.from({ length: n }, (_, i) => {
+    const at = dayAt(n - 1 - i, now);
+    return { at, day: ethDate(at).day, total: summary(sales, dayKey(at), 0).total };
+  });
+}
+
+/** Percent change from yesterday to today, or null when yesterday had nothing. */
+export const change = (today: number, yesterday: number) => (yesterday > 0 ? Math.round(((today - yesterday) / yesterday) * 100) : null);

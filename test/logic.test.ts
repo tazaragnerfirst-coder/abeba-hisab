@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { askPrice, ethDate, summary, timeText, type Sale } from '../src/logic.ts';
+import { askPrice, change, ethDate, inPeriod, lastDays, periodStats, summary, timeText, type Sale } from '../src/logic.ts';
 
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h, 32).getTime();
 
@@ -31,4 +31,26 @@ test('cash in hand', () => {
   assert.equal(s.telebirr, 390);
   assert.equal(s.bank, 300);
   assert.equal(s.cash, 200 + 1980 - 700 + 35 + 20 - 10);
+});
+
+test('owner figures', () => {
+  const now = at(2026, 11, 27);
+  const line = (name: string, qty: number) => ({ itemId: name, name, qty, ask: 100, min: 80 });
+  const sale = (o: Partial<Sale>): Sale => ({ id: String(Math.random()), at: now, lines: [], agreed: 0, received: 0, change: 'returned', method: 'cash', ...o });
+  const list = [
+    sale({ agreed: 300, received: 300, lines: [line('Rose', 3)] }),
+    sale({ agreed: 200, received: 190, method: 'telebirr', lines: [line('Rose', 1), line('Lily', 1)] }),
+    sale({ agreed: 100, received: 100, method: 'bank', lines: [line('Lily', 1)] }),
+    sale({ agreed: 999, cancelledAt: 1, lines: [line('Cactus', 9)] }),
+    sale({ at: now - 20 * 86400000, agreed: 50, lines: [line('Old', 1)] }),
+  ];
+  const today = inPeriod(list, 'today', now);
+  assert.equal(today.length, 3);
+  const s = periodStats(today);
+  assert.deepEqual([s.total, s.cash, s.telebirr, s.bank], [600, 300, 190, 100]);
+  assert.deepEqual(s.top, [['Rose', 4], ['Lily', 2]]);
+  assert.equal(inPeriod(list, 'week', now).length, 3);
+  assert.equal(lastDays(list, 7, now)[6].total, 600);
+  assert.equal(change(600, 300), 100);
+  assert.equal(change(600, 0), null);
 });
