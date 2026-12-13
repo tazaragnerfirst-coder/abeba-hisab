@@ -33,6 +33,16 @@ test('cash in hand', () => {
   assert.equal(s.cash, 200 + 1980 - 700 + 35 + 20 - 10);
 });
 
+test('transfer paid above the price: cash given back leaves the drawer', () => {
+  const sale = (o: Partial<Sale>): Sale => ({ id: 'x', at: at(2026, 11, 27), lines: [], agreed: 0, received: 0, change: 'returned', method: 'cash', ...o });
+  const s = summary([
+    sale({ agreed: 300, received: 500, method: 'bank' }),
+    sale({ agreed: 100, received: 150, method: 'telebirr', change: 'left' }),
+    sale({ agreed: 100, received: 130, method: 'bank', change: 'forgot' }),
+  ], '2019-3-18', 0);
+  assert.equal(s.cash, -200);
+});
+
 test('owner figures', () => {
   const now = at(2026, 11, 27);
   const line = (name: string, qty: number) => ({ itemId: name, name, qty, ask: 100, min: 80 });

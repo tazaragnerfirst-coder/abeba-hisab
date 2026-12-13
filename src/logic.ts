@@ -21,7 +21,7 @@ export const totals = (lines: Line[]) => ({
   ask: lines.reduce((s, l) => s + l.ask * l.qty, 0),
   min: lines.reduce((s, l) => s + l.min * l.qty, 0),
 });
-export const changeOf = (s: Pick<Sale, 'agreed' | 'received' | 'method'>) => (s.method === 'cash' ? Math.max(0, s.received - s.agreed) : 0);
+export const changeOf = (s: Pick<Sale, 'agreed' | 'received' | 'method'>) => Math.max(0, s.received - s.agreed); // what the customer gave above the price, by cash or by transfer
 export const describe = (lines: Line[]) => lines.map((l) => (l.qty > 1 ? `${l.name} x${l.qty}` : l.name)).join(' + ');
 
 /** The day's figures for the screens and the report; empty (zero) ones are left out. */
@@ -95,7 +95,11 @@ export function summary(sales: Sale[], key: string, float: number) {
   // paid less than agreed: not in the drawer until the customer brings it
   const short = sum(today, (s) => s.short ?? 0);
   const shortPaid = sum(live.filter((s) => s.shortPaidAt && dayKey(s.shortPaidAt) === key), (s) => s.short ?? 0);
-  return { count: today.length, total, extra, left, forgot, returned, telebirr, bank, float, short, shortPaid, cash: float + total - transferred + left + forgot - returned - short + shortPaid };
+  // money that really sat in the drawer: left / forgotten change of cash sales only; a transfer overpayment given back in cash leaves the drawer
+  const heldLeft = sum(today.filter((s) => s.method === 'cash'), (s) => (s.change === 'left' ? changeOf(s) : 0));
+  const heldForgot = sum(today.filter((s) => s.method === 'cash'), (s) => (s.change === 'forgot' ? changeOf(s) : 0));
+  const refunded = sum(today.filter((s) => s.method !== 'cash' && s.change === 'returned'), changeOf);
+  return { count: today.length, total, extra, left, forgot, returned, telebirr, bank, float, short, shortPaid, cash: float + total - transferred + heldLeft + heldForgot - refunded - returned - short + shortPaid };
 }
 
 // ---- Owner figures ----

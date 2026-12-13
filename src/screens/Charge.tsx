@@ -48,6 +48,7 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   const picked = typeof got === 'number' && !options.includes(got) ? 'exact' : got; // the bill changed
   const received = picked === 'exact' ? agreed : picked === 'other' ? num(otherGot) : picked;
   const back = received - agreed;
+  const over = paidIn.trim() ? Math.max(0, num(paidIn) - agreed) : 0; // sent by transfer above the price
   const priceOk = lines.length > 0 && !missing && agreed > 0;
 
   const tag = cart.list.find((b) => b.id === id)?.tag ?? '';
@@ -57,7 +58,7 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   const done = (method: Sale['method'], short = 0) => {
     if (saved.current) return; // a double tap must not record the sale twice
     saved.current = true;
-    saveSale({ id: newId(), at: past ?? Date.now(), lines, agreed, method, received: method === 'cash' ? received : paidIn.trim() ? num(paidIn) : agreed, change: method === 'cash' && back > 0 ? change : 'returned', short: short || undefined, tag: tag.trim() || undefined });
+    saveSale({ id: newId(), at: past ?? Date.now(), lines, agreed, method, received: method === 'cash' ? received : paidIn.trim() ? num(paidIn) : agreed, change: method === 'cash' ? (back > 0 ? change : 'returned') : over > 0 ? change : 'returned', short: short || undefined, tag: tag.trim() || undefined });
     cart.drop(id);
     nav.home();
     sync();
@@ -161,6 +162,18 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
       {canShort && <Btn kind="on" label={`Accept as short · ${money(-back)}`} onPress={() => confirm(`Record ${money(-back)} birr as not paid?`, () => done('cash', -back))} />}
       <SlideButton label="Slide: Done · Cash" color={C.orange} disabled={!priceOk || back < 0} onDone={() => done('cash')} />
       <Row><Field label="Transfer received (only if not the full price)" keyboardType="number-pad" value={paidIn} onChangeText={setPaidIn} placeholder={money(agreed)} /></Row>
+      {over > 0 && (
+        <>
+          <Card style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10 }}>
+            <T size={14} color={C.muted}>Give back (cash)</T>
+            <Num value={over} size={40} bold color={C.ink} />
+          </Card>
+          <Row>
+            <Btn style={{ flex: 1 }} kind={change === 'left' ? 'on' : 'plain'} label="Left it for us" onPress={() => setChange(change === 'left' ? 'returned' : 'left')} />
+            <Btn style={{ flex: 1 }} kind={change === 'forgot' ? 'on' : 'plain'} label="Owe it to them" onPress={() => setChange(change === 'forgot' ? 'returned' : 'forgot')} />
+          </Row>
+        </>
+      )}
       <SlideButton label="Slide: Done · Telebirr" color={C.ink} disabled={!priceOk} onDone={() => done('telebirr')} />
       <SlideButton label="Slide: Done · Bank" color={C.ink} disabled={!priceOk} onDone={() => done('bank')} />
     </ScrollView>
