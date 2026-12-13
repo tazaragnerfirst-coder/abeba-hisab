@@ -1,7 +1,7 @@
 // Phone + PIN accounts, the shop, branches and the owner's approval. Everything is stored in Firebase through its REST API.
 import config from '../config.json';
 import { authMessage, branchFor, branchesOf, cleanCode, emailFor, makeCode, Member } from './account-logic';
-import { getMeta, markAllDirty, newId, setMeta } from './db';
+import { getMeta, markAllDirty, newId, setMeta, stampStock } from './db';
 import { call, root, signedIn, syncAll, token } from './sync';
 
 const key = () => config.firebaseApiKey;
@@ -129,3 +129,6 @@ export function needsAuth(owner: boolean): boolean {
 
 // Older versions signed in with an email. That sign-in is dropped once, so the phone + PIN sign-in starts clean; data on the phone stays.
 if (getMeta('refresh') && !getMeta('phone')) { setMeta('refresh', ''); setMeta('uid', ''); }
+
+// One time: send stock counts that were never uploaded because their time was 0.
+if (getMeta('stockStamped') !== '1') { stampStock(); setMeta('stockStamped', '1'); }

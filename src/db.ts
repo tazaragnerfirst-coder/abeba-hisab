@@ -201,4 +201,6 @@ export function mergeRemote(rows: Row[]) {
   emit();
 }
 /** Everything on this phone is sent again (after joining a different shop or branch). */
-export const markAllDirty = () => { db.runSync("UPDATE docs SET dirty = 1 WHERE updatedAt > 0 AND space IN ('own', 'cat')"); emit(); };
+/** Stock records that were never changed have updatedAt 0, so the owner's "newer than" fetch skipped them. Give those with a count a real time and send them. */
+export const stampStock = () => db.runSync("UPDATE docs SET updatedAt = ?, dirty = 1 WHERE space = 'own' AND coll = 'stock' AND updatedAt = 0 AND json_extract(json, '$.qty') > 0", Date.now());
+export const markAllDirty = () => { stampStock(); db.runSync("UPDATE docs SET dirty = 1 WHERE updatedAt > 0 AND space IN ('own', 'cat')"); emit(); };
