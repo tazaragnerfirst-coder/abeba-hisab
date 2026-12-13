@@ -102,7 +102,6 @@ export default function OwnerApp() {
       <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
         <StatusBar style="dark" />
         <DialogHost />
-        <ToastPill />
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
           {CHIPS.includes(route.name) && branches.length > 1 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingTop: 12 }} style={{ flexGrow: 0 }}>
@@ -125,6 +124,7 @@ export default function OwnerApp() {
             </View>
           )}
         </KeyboardAvoidingView>
+        <ToastPill />
       </SafeAreaView>
     </SafeAreaProvider>
   );

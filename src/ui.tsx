@@ -69,7 +69,7 @@ export function ToastPill({ top }: { top?: boolean }) {
   const m = cur ?? last.current;
   if (!m) return null;
   return (
-    <Animated.View pointerEvents={cur ? 'auto' : 'none'} style={[{ position: 'absolute', left: 16, right: 16, alignItems: 'center', opacity: t, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [top ? -12 : 12, 0] }) }] }, top ? { top: 48 } : { bottom: 100 }]}>
+    <Animated.View pointerEvents={cur ? 'auto' : 'none'} style={[{ position: 'absolute', left: 16, right: 16, alignItems: 'center', opacity: t, transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [top ? -12 : 12, 0] }) }] }, top ? { top: 48 } : { bottom: 112 }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 18, backgroundColor: C.ink, borderRadius: 26, paddingLeft: 20, paddingRight: 8, minHeight: 52 }}>
         <T color="#FFFFFF">{m.text}</T>
         <Pressable accessibilityRole="button" accessibilityLabel="Undo" hitSlop={8} onPress={() => { clearTimeout(toastTimer); toastNow = null; toastEmit(); m.undo(); }} style={{ paddingHorizontal: 14, minHeight: 44, justifyContent: 'center' }}>

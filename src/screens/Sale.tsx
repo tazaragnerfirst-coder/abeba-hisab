@@ -60,7 +60,7 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
           </Card>
         </Pressable>
       </Row>
-      <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6, gap: 8 }}>
+      <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6, gap: 8, backgroundColor: C.bg, zIndex: 1 }}>
         <SearchBox value={q} onChange={setQ} />
         {!search && <Tabs options={[['flower', 'Flowers'], ['pot', 'Pots'], ['supply', 'Supplies']] as const} value={tab} onChange={setTab} />}
       </View>

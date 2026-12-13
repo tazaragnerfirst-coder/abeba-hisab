@@ -126,7 +126,6 @@ function WorkerApp() {
       <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
         <StatusBar style="dark" />
         <DialogHost />
-        <ToastPill />
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
           <View style={{ flex: 1 }}>
             <View style={{ flex: 1, display: route.name === 'sale' ? 'flex' : 'none' }}><Sale nav={nav} cart={cart} /></View>
@@ -142,6 +141,7 @@ function WorkerApp() {
             </View>
           )}
         </KeyboardAvoidingView>
+        <ToastPill />
       </SafeAreaView>
     </SafeAreaProvider>
   );
