@@ -97,7 +97,7 @@ export function spacesToPull(): string[] {
   if (getMeta('role') !== 'owner') return ['cat', 'own'];
   let ids: string[] = [];
   try { ids = (JSON.parse(getMeta('branches') ?? '[]') as { id: string }[]).map((b) => b.id); } catch { /* none yet */ }
-  return ['cat', ...ids];
+  return ['cat', 'me', ...ids];
 }
 
 export async function pull() {

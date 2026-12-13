@@ -4,7 +4,6 @@ import { all, useData } from '../db';
 import { MONTHS, Period, ethDate, inPeriod, periodStats } from '../logic';
 import { Nav } from '../nav';
 import { Cut, Entry, Paper } from '../receipt';
-import { share } from '../report';
 import { Tabs } from '../slide';
 import { Btn, C, Num, Row, T, money } from '../ui';
 
@@ -14,8 +13,6 @@ export default function OwnerReports({ nav }: { nav: Nav }) {
   const [period, setPeriod] = useState<Period>('week');
   const month = MONTHS[ethDate(Date.now()).month - 1];
   const s = periodStats(inPeriod(all('sales'), period));
-  const label = period === 'today' ? 'Today' : period === 'week' ? 'Last 7 days' : month;
-  const text = [`Report: ${label}`, `Sales (${s.count}): ${money(s.total)}`, `Cash: ${money(s.cash)}`, `Telebirr: ${money(s.telebirr)}`, `Bank: ${money(s.bank)}`, ...(s.top.length ? ['Top sold:', ...s.top.map(([n, q]) => `${n}: ${q}`)] : [])].join('\n');
   const most = s.top[0]?.[1] ?? 1;
 
   return (
@@ -42,7 +39,6 @@ export default function OwnerReports({ nav }: { nav: Nav }) {
           </View>
         ))}
       </Paper>
-      <Btn kind="main" label="Send report" onPress={() => share(text)} />
     </ScrollView>
   );
 }

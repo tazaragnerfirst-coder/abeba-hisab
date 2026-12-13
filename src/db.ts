@@ -36,6 +36,7 @@ db.withTransactionSync(() => {
   db.runSync("UPDATE docs SET space = 'cat' WHERE coll = 'settings'");
 });
 
+db.runSync("UPDATE docs SET space = 'me' WHERE space = '' AND coll = 'notes'"); // owner notes written before they had a space of their own
 let version = 0;
 const listeners = new Set<() => void>();
 const emit = () => { version++; listeners.forEach((l) => l()); };
@@ -48,7 +49,9 @@ let home = 'own';
 export function setScope(spaces: string[], writeTo: string) { view = spaces; home = writeTo; emit(); }
 export const scope = () => ({ view, home });
 const marks = () => view.map(() => '?').join(',');
-const spaceOf = (coll: Coll) => (coll === 'settings' || coll === 'catalog' ? 'cat' : home);
+// The owner's own notes live in their own space 'me', so no branch's notes mix in; a worker's notes stay in the branch.
+const spaceOf = (coll: Coll) => (coll === 'settings' || coll === 'catalog' ? 'cat' : coll === 'notes' && home === '' ? 'me' : home);
+const viewOf = (coll: Coll) => (coll === 'notes' && home === '' ? ['me'] : view);
 
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
@@ -75,7 +78,8 @@ export function all<C extends Coll>(coll: C): Colls[C][] {
     return db.getAllSync<{ json: string }>("SELECT json FROM docs WHERE coll = 'catalog'").map((r) => { const c: CatDoc = JSON.parse(r.json); return mergeItem(c, st.get(c.id) ?? []); }) as Colls[C][];
   }
   if (coll === 'settings' || coll === 'catalog') return db.getAllSync<{ json: string }>('SELECT json FROM docs WHERE coll = ?', coll).map((r) => JSON.parse(r.json));
-  return db.getAllSync<{ json: string }>(`SELECT json FROM docs WHERE coll = ? AND space IN (${marks()})`, coll, ...view).map((r) => JSON.parse(r.json));
+  const v = viewOf(coll);
+  return db.getAllSync<{ json: string }>(`SELECT json FROM docs WHERE coll = ? AND space IN (${v.map(() => '?').join(',')})`, coll, ...v).map((r) => JSON.parse(r.json));
 }
 export function get<C extends Coll>(coll: C, id: string): Colls[C] | undefined {
   if (coll === 'items') {
@@ -84,7 +88,7 @@ export function get<C extends Coll>(coll: C, id: string): Colls[C] | undefined {
   }
   const r = coll === 'settings' || coll === 'catalog'
     ? db.getFirstSync<{ json: string }>('SELECT json FROM docs WHERE coll = ? AND id = ?', coll, id)
-    : db.getFirstSync<{ json: string }>(`SELECT json FROM docs WHERE coll = ? AND id = ? AND space IN (${marks()}) ORDER BY space = ? DESC`, coll, id, ...view, home);
+    : db.getFirstSync<{ json: string }>(`SELECT json FROM docs WHERE coll = ? AND id = ? AND space IN (${viewOf(coll).map(() => '?').join(',')}) ORDER BY space = ? DESC`, coll, id, ...viewOf(coll), home);
   return r ? JSON.parse(r.json) : undefined;
 }
 /** The space a record lives in (so the owner can change a sale of a branch). */
