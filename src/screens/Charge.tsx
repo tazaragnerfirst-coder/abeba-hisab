@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, ScrollView, View } from 'react-native';
 import { items, newId, saveSale, settings, useData } from '../db';
 import { SlideButton } from '../slide';
 import { Sale, askPrice, cashOptions, dayAt, lineOf, shortDay, totals } from '../logic';
@@ -41,6 +41,8 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   const [otherGot, setOtherGot] = useState('');
   const [change, setChange] = useState<Sale['change']>('returned');
   const [paidIn, setPaidIn] = useState(''); // what arrived by transfer; empty = the agreed price
+  const [way, setWay] = useState<'cash' | 'bank' | 'telebirr'>('cash');
+  const [paid, setPaid] = useState<number | null>(null); // set when the sale is saved: shows the tick for a moment
   const saved = useRef(false);
 
   const agreed = price === 'ask' ? t.ask : price === 'min' ? t.min : num(otherPrice);
@@ -59,11 +61,12 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
     if (saved.current) return; // a double tap must not record the sale twice
     saved.current = true;
     saveSale({ id: newId(), at: past ?? Date.now(), lines, agreed, method, received: method === 'cash' ? received : paidIn.trim() ? num(paidIn) : agreed, change: method === 'cash' ? (back > 0 ? change : 'returned') : over > 0 ? change : 'returned', short: short || undefined, tag: tag.trim() || undefined });
-    cart.drop(id);
-    nav.home();
     sync();
+    setPaid(agreed);
+    setTimeout(() => { cart.drop(id); nav.home(); }, 1000);
   };
 
+  if (paid !== null) return <Done amount={paid} />;
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Charge</T><Btn label="Back" onPress={nav.back} /></Row>
@@ -142,6 +145,15 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
       {price === 'other' && <Row><Field label="Price" keyboardType="number-pad" value={otherPrice} onChangeText={setOtherPrice} /></Row>}
       {missing && lines.length > 0 && <T color={C.red}>Enter the missing price.</T>}
       {!missing && agreed > 0 && agreed < t.min && <T color={C.muted}>Below minimum ({money(t.min)})</T>}
+      <Row style={{ backgroundColor: '#E4E4E9', borderRadius: 16, padding: 3 }}>
+        {(['cash', 'bank', 'telebirr'] as const).map((w) => (
+          <Pressable key={w} accessibilityRole="button" onPress={() => { setWay(w); setChange('returned'); }} style={{ flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 13, backgroundColor: way === w ? '#FFFFFF' : 'transparent', ...(way === w ? { elevation: 2 } : null) }}>
+            <T bold={way === w} color={way === w ? C.ink : C.muted}>{w === 'cash' ? 'Cash' : w === 'bank' ? 'Bank' : 'Telebirr'}</T>
+          </Pressable>
+        ))}
+      </Row>
+      {way === 'cash' && (
+      <>
       <T size={14} color={C.muted}>Money received (cash)</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {(['exact', ...options, 'other'] as const).map((v) => (
@@ -161,6 +173,10 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
       )}
       {canShort && <Btn kind="on" label={`Accept as short · ${money(-back)}`} onPress={() => confirm(`Record ${money(-back)} birr as not paid?`, () => done('cash', -back))} />}
       <SlideButton label="Slide: Done · Cash" color={C.orange} disabled={!priceOk || back < 0} onDone={() => done('cash')} />
+      </>
+      )}
+      {way !== 'cash' && (
+      <>
       <Row><Field label="Transfer received (only if not the full price)" keyboardType="number-pad" value={paidIn} onChangeText={setPaidIn} placeholder={money(agreed)} /></Row>
       {over > 0 && (
         <>
@@ -174,8 +190,23 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
           </Row>
         </>
       )}
-      <SlideButton label="Slide: Done · Telebirr" color={C.ink} disabled={!priceOk} onDone={() => done('telebirr')} />
-      <SlideButton label="Slide: Done · Bank" color={C.ink} disabled={!priceOk} onDone={() => done('bank')} />
+      <SlideButton label={way === 'bank' ? 'Slide: Done · Bank' : 'Slide: Done · Telebirr'} color={C.ink} disabled={!priceOk} onDone={() => done(way)} />
+      </>
+      )}
     </ScrollView>
+  );
+}
+
+/** The tick that grows and settles when a sale is saved. */
+function Done({ amount }: { amount: number }) {
+  const grow = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(grow, { toValue: 1, duration: 450, easing: Easing.out(Easing.back(1.8)), useNativeDriver: true }).start(); }, [grow]);
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}>
+      <Animated.View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: '#1E7A4C', alignItems: 'center', justifyContent: 'center', opacity: grow, transform: [{ scale: grow }] }}>
+        <T size={52} bold color="#FFFFFF">✓</T>
+      </Animated.View>
+      <Animated.View style={{ opacity: grow }}><T size={28} bold>+ {money(amount)} birr</T></Animated.View>
+    </View>
   );
 }

@@ -13,19 +13,26 @@ const TITLE: Record<Kind, string> = { flower: 'Flowers', pot: 'Pots', supply: 'S
 export function List({ nav, kind }: { nav: Nav; kind: Kind }) {
   useData();
   const [q, setQ] = useState('');
-  const list = items().filter((i) => (i.kind === kind || (kind === 'extra' && i.kind === 'shower')) && i.name.toLowerCase().includes(q.trim().toLowerCase())).sort((a, b) => (a.kind === 'shower' ? -1 : b.kind === 'shower' ? 1 : a.name.localeCompare(b.name)));
+  const [show, setShow] = useState<'all' | 'low' | 'out'>('all');
+  const lowAt = settings().lowAt;
+  const stocked = (i: Item) => i.kind !== 'asset' && i.kind !== 'shower' && i.kind !== 'extra';
+  const list = items().filter((i) => (i.kind === kind || (kind === 'extra' && i.kind === 'shower')) && i.name.toLowerCase().includes(q.trim().toLowerCase()) && (show === 'all' || (stocked(i) && (show === 'out' ? i.qty <= 0 : i.qty > 0 && i.qty <= lowAt)))).sort((a, b) => (a.kind === 'shower' ? -1 : b.kind === 'shower' ? 1 : a.name.localeCompare(b.name)));
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>{TITLE[kind]}</T><Btn label="Back" onPress={nav.back} /></Row>
       <Btn kind="main" label="+ Add" onPress={() => nav.go({ name: 'item', kind })} />
       {items().filter((i) => i.kind === kind).length > 5 && <SearchBox value={q} onChange={setQ} />}
+      {(kind === 'flower' || kind === 'pot' || kind === 'supply') && (
+        <Row>{(['all', 'low', 'out'] as const).map((k) => <Btn key={k} kind={show === k ? 'on' : 'plain'} label={k === 'all' ? 'All' : k === 'low' ? 'Low' : 'Out'} onPress={() => setShow(k)} style={{ paddingHorizontal: 18 }} />)}</Row>
+      )}
+      {list.length === 0 && <T color={C.muted}>{show === 'all' ? 'Nothing here yet.' : 'Nothing in this view.'}</T>}
       {list.map((i) => (
         <Pressable key={i.id} accessibilityRole="button" onPress={() => nav.go({ name: 'item', kind: i.kind, id: i.id })}>
-          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 }}>
-            {i.photo && <Image source={{ uri: i.photo }} style={{ width: 52, height: 52, borderRadius: 16 }} />}
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, ...(stocked(i) && i.qty <= lowAt ? { borderWidth: 1, borderColor: '#B3261E55' } : null) }}>
+            {i.photo ? <Image source={{ uri: i.photo }} style={{ width: 52, height: 52, borderRadius: 16 }} /> : stocked(i) ? <View style={{ width: 52, height: 52, borderRadius: 16, backgroundColor: C.bg }} /> : null}
             <View style={{ flex: 1 }}>
               <T size={17} bold>{i.name}</T>
-              <T size={13} color={C.muted}>{i.kind === 'asset' ? `${i.qty} · ${i.condition ?? 'OK'}` : i.kind === 'shower' ? 'Per person' : `${i.qty} left`}</T>
+              <T size={13} color={stocked(i) && i.qty <= lowAt ? C.red : C.muted}>{i.kind === 'asset' ? `${i.qty} · ${i.condition ?? 'OK'}` : i.kind === 'shower' ? 'Per person' : i.qty <= 0 ? 'Out of stock' : `${i.qty} left${i.qty <= lowAt ? ' · low' : ''}`}</T>
             </View>
             {i.kind !== 'asset' && <T size={17} bold>{i.price ? money(i.price) : 'No price'}</T>}
           </Card>

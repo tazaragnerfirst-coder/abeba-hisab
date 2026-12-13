@@ -211,6 +211,11 @@ export function resetLocal() {
   });
   emit();
 }
+/** One space's sales and when anything in it last changed (for the owner's branch list). */
+export const spaceInfo = (space: string): { sales: Sale[]; lastAt: number } => ({
+  sales: db.getAllSync<{ json: string }>("SELECT json FROM docs WHERE space = ? AND coll = 'sales'", space).map((r) => JSON.parse(r.json)),
+  lastAt: db.getFirstSync<{ m: number | null }>('SELECT MAX(updatedAt) AS m FROM docs WHERE space = ?', space)?.m ?? 0,
+});
 /** Pending (unsent) changes on this phone. */
 export const pendingCount = () => db.getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM docs WHERE dirty = 1')?.n ?? 0;
 export const markAllDirty = () => { stampStock(); db.runSync("UPDATE docs SET dirty = 1 WHERE updatedAt > 0 AND space IN ('own', 'cat')"); emit(); };

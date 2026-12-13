@@ -1,3 +1,4 @@
+import SyncStrip from '../SyncStrip';
 import ClockWarning from '../ClockWarning';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -39,12 +40,27 @@ export default function Today({ nav }: { nav: Nav }) {
         <Row><Calculator /><NoteButton onPress={() => nav.go({ name: 'notes' })} /></Row>
       </Row>
       <ClockWarning />
+      <SyncStrip />
       {open > 0 && <Btn label={`${open} bill(s) not charged yet`} onPress={nav.home} />}
 
       <Card>
         <T size={14}>Cash you should have</T>
         <T size={42} bold><Num value={s.cash} size={42} bold /> <T size={18}>birr</T></T>
         {s.float > 0 && <T size={13} color={C.muted}>Starting change {money(s.float)}</T>}
+        {s.total > 0 && (() => {
+          const bank = s.bank, tele = s.telebirr, cash = Math.max(0, s.total - bank - tele);
+          const part = [['Cash', cash, C.orange], ['Bank', bank, '#2E9E8F'], ['Telebirr', tele, '#7B6FD0']] as const;
+          return (
+            <View style={{ gap: 6, marginTop: 10 }}>
+              <View style={{ flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', backgroundColor: '#E4E4E9' }}>
+                {part.map(([k, v, c]) => v > 0 ? <View key={k} style={{ flex: v, backgroundColor: c }} /> : null)}
+              </View>
+              <Row style={{ flexWrap: 'wrap', columnGap: 14 }}>
+                {part.map(([k, v, c]) => v > 0 ? <Row key={k} style={{ gap: 5 }}><View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: c }} /><T size={12} color={C.muted}>{k} {money(v)}</T></Row> : null)}
+              </Row>
+            </View>
+          );
+        })()}
         <Row style={{ justifyContent: 'space-between', marginTop: 12 }}>
           {quick.map(([icon, label, press]) => (
             <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={press} style={({ pressed }) => [{ alignItems: 'center', gap: 6, minWidth: 56 }, pressed && { opacity: 0.5 }]}>
@@ -89,6 +105,12 @@ export default function Today({ nav }: { nav: Nav }) {
       </Paper>
 
       {recent.length > 0 && <T size={16} bold>Recent sales</T>}
+      {recent.length === 0 && (
+        <Card style={{ alignItems: 'center', paddingVertical: 26, gap: 4 }}>
+          <T bold>No sales yet today</T>
+          <T size={13} color={C.muted}>Your first sale will show here</T>
+        </Card>
+      )}
       <View style={{ gap: 8 }}>
         {recent.map((x) => (
           <Pressable key={x.id} accessibilityRole="button" onPress={() => nav.go({ name: 'saleView', id: x.id })}>

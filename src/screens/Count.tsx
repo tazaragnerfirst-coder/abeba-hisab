@@ -5,7 +5,7 @@ import { adjustStock, all, items, newId, put, useData } from '../db';
 import { dateText } from '../logic';
 import { Nav } from '../nav';
 import { sync } from '../sync';
-import { Btn, C, Card, Field, Row, T, notify, num } from '../ui';
+import { Btn, C, Card, Field, Round, Row, T, notify, num } from '../ui';
 
 export default function Count({ nav, tab: first }: { nav: Nav; tab: 'flower' | 'pot' | 'supply' | 'extra' | 'asset' }) {
   useData();
@@ -44,7 +44,9 @@ export default function Count({ nav, tab: first }: { nav: Nav; tab: 'flower' | '
               <T size={17} bold>{i.name}</T>
               <T size={13} color={diff ? C.red : C.muted}>Expected {i.qty}{diff === null ? '' : diff === 0 ? ' · matches' : diff < 0 ? ` · ${-diff} missing` : ` · ${diff} more`}</T>
             </View>
-            <Field label="Counted" onFocus={() => setFocus(i.id)} keyboardType="number-pad" value={counted[i.id] ?? ''} onChangeText={(v) => setCounted({ ...counted, [i.id]: v })} />
+            <Round sign="−" label={`One less ${i.name}`} onPress={() => setCounted((c) => ({ ...c, [i.id]: String(Math.max(0, num(c[i.id]?.trim() ? c[i.id] : String(i.qty)) - 1)) }))} />
+            <View style={{ width: 72 }}><Field label="Counted" onFocus={() => setFocus(i.id)} keyboardType="number-pad" value={counted[i.id] ?? ''} onChangeText={(v) => setCounted({ ...counted, [i.id]: v })} /></View>
+            <Round sign="+" label={`One more ${i.name}`} onPress={() => setCounted((c) => ({ ...c, [i.id]: String(num(c[i.id]?.trim() ? c[i.id] : String(i.qty)) + 1) }))} />
           </Card>
         );
       })}

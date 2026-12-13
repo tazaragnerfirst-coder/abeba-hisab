@@ -1,12 +1,12 @@
+import SyncStrip from '../SyncStrip';
 import ClockWarning from '../ClockWarning';
-import { ScrollView, View } from 'react-native';
-import { all, floatFor, getMeta, useData } from '../db';
+import { Pressable, ScrollView, View } from 'react-native';
+import { all, floatFor, getMeta, spaceInfo, useData } from '../db';
 import { changeOf, change, dateText, dayKey, dayAt, lastDays, summary } from '../logic';
 import { Nav } from '../nav';
 import { lowStock } from '../report';
-import { savedText } from '../screens/Manage';
-import { membersCached } from '../account';
-import { Btn, C, Card, NoteButton, Num, Row, T, money } from '../ui';
+import { approve, membersCached, reject } from '../account';
+import { Btn, C, Card, NoteButton, Num, Row, T, confirm, money } from '../ui';
 
 /** The owner's first screen: today at a glance, the last 7 days, and what needs attention. */
 export default function OwnerHome({ nav }: { nav: Nav }) {
@@ -33,11 +33,27 @@ export default function OwnerHome({ nav }: { nav: Nav }) {
       </Row>
       {(() => {
         const waiting = membersCached().filter((m) => m.status === 'pending').length;
+        const pending = membersCached().filter((m) => m.status === 'pending');
         return waiting > 0
-          ? <Card style={{ gap: 8, borderWidth: 2, borderColor: C.orange }}><T bold>{waiting} worker{waiting > 1 ? 's' : ''} waiting for your approval</T><Btn kind="main" label="Review" onPress={() => nav.go({ name: 'branches' })} /></Card>
+          ? (
+            <Card style={{ gap: 10, borderWidth: 2, borderColor: C.orange, backgroundColor: '#FFF6EC' }}>
+              <T bold>{waiting} worker{waiting > 1 ? 's' : ''} waiting for your approval</T>
+              {pending.slice(0, 2).map((m) => (
+                <View key={m.uid} style={{ gap: 6 }}>
+                  <T size={13} color={C.muted}>{m.name || 'New worker'} · {m.phone ? `0${m.phone.slice(-9)}` : ''} · {m.branchName}</T>
+                  <Row>
+                    <Btn style={{ flex: 1 }} kind="on" label="Approve" onPress={() => { approve(m).catch(() => {}); }} />
+                    <Btn style={{ flex: 1 }} label="Decline" onPress={() => confirm(`Decline ${m.name || 'this worker'}?`, () => { reject(m).catch(() => {}); })} />
+                  </Row>
+                </View>
+              ))}
+              {waiting > 2 && <Btn label="See all" onPress={() => nav.go({ name: 'branches' })} />}
+            </Card>
+          )
           : null;
       })()}
       <ClockWarning />
+      <SyncStrip />
       <Card>
         <T size={14}>Sales today ({s.count})</T>
         <T size={40} bold><Num value={s.total} size={40} bold /> <T size={18}>birr</T></T>
@@ -51,6 +67,28 @@ export default function OwnerHome({ nav }: { nav: Nav }) {
           ))}
         </View>
       </Card>
+      {(() => {
+        let list: { id: string; name: string }[] = [];
+        try { list = JSON.parse(getMeta('branches') ?? '[]'); } catch { /* none yet */ }
+        if (list.length < 1) return null;
+        const rows = list.map((b, n) => { const x = spaceInfo(b.id); const mine = summary(x.sales, dayKey(now), 0); return { ...b, total: mine.total, count: mine.count, lastAt: x.lastAt, color: ['#F39230', '#7B6FD0', '#2E9E8F', '#D9577A'][n % 4] }; });
+        const most = Math.max(1, ...rows.map((r) => r.total));
+        return (
+          <Card style={{ gap: 10 }}>
+            <T bold>Branches today</T>
+            {rows.map((r) => {
+              const quiet = r.lastAt > 0 && now - r.lastAt > 2 * 86400000;
+              return (
+                <Pressable key={r.id} accessibilityRole="button" onPress={() => nav.go({ name: 'branch', id: r.id })} style={{ gap: 5 }}>
+                  <Row style={{ justifyContent: 'space-between' }}><T bold>{r.name}</T><T bold>{money(r.total)}</T></Row>
+                  <View style={{ height: 8, borderRadius: 4, backgroundColor: '#E4E4E9', overflow: 'hidden' }}><View style={{ width: `${(r.total / most) * 100}%`, height: 8, backgroundColor: r.color }} /></View>
+                  <T size={12} color={quiet ? C.red : C.muted}>{r.count} sale{r.count === 1 ? '' : 's'}{r.lastAt ? ` · last saved ${dateText(r.lastAt)}` : ' · nothing saved yet'}{quiet ? ' · quiet for days' : ''}</T>
+                </Pressable>
+              );
+            })}
+          </Card>
+        );
+      })()}
       <Card>
         <T bold>Last 7 days</T>
         <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 90, marginTop: 10 }}>
@@ -68,7 +106,6 @@ export default function OwnerHome({ nav }: { nav: Nav }) {
         {low.slice(0, 6).map((i) => <Row key={i.id} style={{ justifyContent: 'space-between' }}><T>{i.name}</T><T bold color={C.red}>{i.qty} left</T></Row>)}
         {unpaid.length > 0 && <Row style={{ justifyContent: 'space-between' }}><T>Not paid · {unpaid.length} sale(s)</T><T bold>{money(unpaid.reduce((a, x) => a + (x.short ?? 0), 0))}</T></Row>}
         {owed.length > 0 && <Row style={{ justifyContent: 'space-between' }}><T>Change owed to customers</T><T bold>{money(owed.reduce((a, x) => a + changeOf(x), 0))}</T></Row>}
-        <T size={13} color={C.muted}>{savedText()}</T>
       </Card>
       <Btn label="Branches" onPress={() => nav.go({ name: 'branches' })} />
       {getMeta('refresh') ? null : <T color={C.red}>Not signed in. Open Settings and sign in to get the shop's data.</T>}

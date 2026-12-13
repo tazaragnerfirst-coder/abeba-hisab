@@ -2,7 +2,7 @@ import * as Updates from 'expo-updates';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import app from '../../app.json';
-import { getMeta, pendingCount, put, setMeta, settings, useData } from '../db';
+import { getMeta, items, pendingCount, put, setMeta, settings, useData } from '../db';
 import { dateText, timeText } from '../logic';
 import { Nav, Route } from '../nav';
 import { handover, share, sms } from '../report';
@@ -37,14 +37,20 @@ export default function Manage({ nav, owner }: { nav: Nav; owner?: boolean }) {
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
       <T size={26} bold>{owner ? 'Items' : 'Manage'}</T>
-      <Card style={{ paddingVertical: 4 }}>
-        {links.map(([title, sub, to], n) => (
-          <Pressable key={title} accessibilityRole="button" onPress={() => to && nav.go(to)} style={{ paddingVertical: 14, borderBottomWidth: n < links.length - 1 ? 1 : 0, borderBottomColor: '#E0E0E4' }}>
-            <T size={17} bold>{title}</T>
-            <T size={13} color={C.muted}>{sub}</T>
-          </Pressable>
-        ))}
-      </Card>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+        {links.map(([title, sub, to]) => {
+          const kind = to && to.name === 'list' ? to.kind : undefined;
+          const count = kind ? items().filter((i) => i.kind === kind || (kind === 'extra' && i.kind === 'shower')).length : undefined;
+          return (
+            <Pressable key={title} accessibilityRole="button" onPress={() => to && nav.go(to)} style={{ width: '48%', flexGrow: 1 }}>
+              <Card style={{ gap: 4, minHeight: 92, justifyContent: 'space-between' }}>
+                <T size={14} color={C.muted}>{title}</T>
+                {count !== undefined ? <T size={30} bold>{count}</T> : <T size={13} color={C.muted}>{sub}</T>}
+              </Card>
+            </Pressable>
+          );
+        })}
+      </View>
       <Row><Btn style={{ flex: 1 }} label="Send handover list" onPress={() => share(handover())} /><Btn label="SMS" onPress={() => sms(handover())} /></Row>
       <T size={13} color={C.muted}>{savedText()} · Version {app.expo.version}</T>
     </ScrollView>
