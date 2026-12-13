@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, View } from 'react-native';
-import { adjustStock, get, items, newId, put, settings, stockMove, useData, all } from '../db';
+import { adjustStock, get, getMeta, items, newId, put, settings, stockByBranch, stockMove, useData, all } from '../db';
+import { OWNER } from '../variant';
 import { Item, Kind, askPrice, dateText, timeText } from '../logic';
 import { Nav } from '../nav';
 import Photo from '../photo';
@@ -91,7 +92,7 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
       <Row><Field label="Name" value={name} onChangeText={setName} /></Row>
       <Row>
         {hasPrice && <Field label={kind === 'flower' || kind === 'pot' || kind === 'supply' ? 'Minimum price (optional)' : 'Price'} keyboardType="number-pad" value={price} onChangeText={setPrice} />}
-        {hasQty && <Field label="Quantity" keyboardType="number-pad" value={qty} onChangeText={setQty} />}
+        {hasQty && !OWNER && <Field label="Quantity" keyboardType="number-pad" value={qty} onChangeText={setQty} />}
       </Row>
       {kind === 'supply' && <Row><Field label="Unit (sack, large bag...)" value={unit} onChangeText={setUnit} /></Row>}
       {kind === 'pot' && <Row><Field label="Size (large, small...)" value={unit} onChangeText={setUnit} /></Row>}
@@ -104,7 +105,8 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
       {kind === 'asset' && <Row>{(['OK', 'Damaged', 'Missing'] as const).map((c) => <Btn key={c} style={{ flex: 1 }} label={c} kind={condition === c ? 'on' : 'plain'} onPress={() => setCondition(c)} />)}</Row>}
       <Btn kind="main" label="Save" onPress={save} />
       {old && kind === 'supply' && <Btn label="Move to Pots" onPress={() => confirm(`Move ${old.name} to Pots?`, () => { put('items', { ...get('items', old.id)!, kind: 'pot' }); sync(); nav.back(); })} />}
-      {old && (kind === 'flower' || kind === 'pot' || kind === 'supply' || kind === 'extra') && (
+      {OWNER && old && hasQty && <BranchStock id={old.id} />}
+      {!OWNER && old && (kind === 'flower' || kind === 'pot' || kind === 'supply' || kind === 'extra') && (
         <View style={{ gap: 8, marginTop: 8 }}>
           <Row><Field label="How many?" keyboardType="number-pad" value={moved} onChangeText={setMoved} /></Row>
           <Row><Field label="From / to where, who? (optional)" value={place} onChangeText={setPlace} /></Row>
@@ -135,5 +137,18 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
       {!more && events.length > 15 && <Btn label={`Show all (${events.length})`} onPress={() => setMore(true)} />}
       {old && old.id !== 'shower' && <Btn label="Delete" onPress={() => confirm(`Delete ${old.name}?`, () => { put('items', { ...get('items', old.id)!, deleted: true }); sync(); nav.back(); })} />}
     </ScrollView>
+  );
+}
+
+/** The owner sees how many each branch has (only the branch's worker changes it). */
+function BranchStock({ id }: { id: string }) {
+  const names = Object.fromEntries((JSON.parse(getMeta('branches') ?? '[]') as { id: string; name: string }[]).map((b) => [b.id, b.name]));
+  const rows = stockByBranch(id).filter(([space]) => names[space]);
+  return (
+    <Card style={{ gap: 6 }}>
+      <T bold>Stock (counted by the branch workers)</T>
+      {rows.length === 0 && <T color={C.muted}>No branch has this yet.</T>}
+      {rows.map(([space, qty]) => <Row key={space} style={{ justifyContent: 'space-between' }}><T>{names[space]}</T><T bold color={qty <= settings().lowAt ? C.red : C.ink}>{qty}</T></Row>)}
+    </Card>
   );
 }

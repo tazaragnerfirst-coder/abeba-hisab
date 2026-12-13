@@ -1,12 +1,16 @@
-// Cloud copy through the Firebase REST API: sign in once, then unsent changes go up whenever there is internet.
+// Cloud copy through the Firebase REST API. Data goes under the shop: shops/{code}/catalog (shared) and shops/{code}/branches/{id}/docs (one branch).
 import config from '../config.json';
 import { backupDone, backupProgress } from './progress';
-import { Coll, Row, dirtyRows, getMeta, markAllDirty, markClean, mergeRemote, setMeta } from './db';
+import { Coll, Row, dirtyRows, getMeta, markClean, mergeRemote, setMeta } from './db';
 
 export const cloudReady = !!(config.firebaseApiKey && config.firebaseProjectId);
-const base = () => `https://firestore.googleapis.com/v1/projects/${config.firebaseProjectId}/databases/(default)/documents/users/${getMeta('uid')}/docs`;
+export const root = () => `https://firestore.googleapis.com/v1/projects/${config.firebaseProjectId}/databases/(default)/documents`;
+export const shopPath = () => `${root()}/shops/${getMeta('shop')}`;
+export const signedIn = () => !!(cloudReady && getMeta('refresh') && getMeta('shop'));
+/** Whether this phone may send and fetch data: the owner always, a worker once approved. */
+export const allowed = () => signedIn() && (getMeta('role') === 'owner' || getMeta('status') === 'approved');
 
-async function call(url: string, init?: RequestInit) {
+export async function call(url: string, init?: RequestInit) {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), 20000);
   try {
@@ -17,19 +21,7 @@ async function call(url: string, init?: RequestInit) {
   } finally { clearTimeout(timer); }
 }
 
-export async function signIn(email: string, password: string) {
-  const r = await call(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${config.firebaseApiKey}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email.trim(), password, returnSecureToken: true }),
-  });
-  const otherAccount = getMeta('uid') !== r.localId;
-  setMeta('uid', r.localId);
-  setMeta('refresh', r.refreshToken);
-  await restore();
-  if (otherAccount) markAllDirty();
-  await sync();
-}
-
-async function token(): Promise<string> {
+export async function token(): Promise<string> {
   const r = await call(`https://securetoken.googleapis.com/v1/token?key=${config.firebaseApiKey}`, {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(getMeta('refresh')!)}`,
@@ -37,33 +29,27 @@ async function token(): Promise<string> {
   return r.id_token;
 }
 
-export async function restore() {
-  const auth = { Authorization: `Bearer ${await token()}` };
-  let page = '';
-  do {
-    const r = await call(`${base()}?pageSize=300${page ? `&pageToken=${page}` : ''}`, { headers: auth });
-    const rows: Row[] = (r.documents ?? []).map((d: any) => {
-      const [coll, id] = d.name.split('/').pop().split('__');
-      return { coll: coll as Coll, id, json: d.fields.j.stringValue, updatedAt: Number(d.fields.u.integerValue) };
-    });
-    mergeRemote(rows);
-    page = r.nextPageToken ?? '';
-  } while (page);
+/** Where a space lives in the cloud: the collection that holds its documents, and the parent used for queries. */
+function spaceUrl(space: string) {
+  if (space === 'cat') return { parent: shopPath(), cid: 'catalog' };
+  const branch = space === 'own' ? getMeta('branch') : space;
+  return { parent: `${shopPath()}/branches/${branch}`, cid: 'docs' };
 }
 
 let running = false;
 export async function sync() {
-  if (running || !cloudReady || !getMeta('refresh')) return;
+  if (running || !allowed()) return;
   running = true;
   let started = false;
   try {
-    const rows = dirtyRows();
+    const rows = dirtyRows().filter((r) => r.space === 'cat' || r.space === 'own' ? true : getMeta('role') === 'owner');
     if (rows.length) {
       const headers = { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' };
       const big = rows.length >= 5; // a single sale is too small to announce
       let n = 0;
       for (const row of rows) {
-        await call(`${base()}/${row.coll}__${row.id}`, { method: 'PATCH', headers, body: JSON.stringify({ fields: { j: { stringValue: row.json }, u: { integerValue: String(row.updatedAt) } } }) });
+        const { parent, cid } = spaceUrl(row.space);
+        await call(`${parent}/${cid}/${row.coll}__${row.id}`, { method: 'PATCH', headers, body: JSON.stringify({ fields: { j: { stringValue: row.json }, u: { integerValue: String(row.updatedAt) } } }) });
         markClean(row);
         n++;
         if (big && (n % 5 === 0 || n === rows.length)) { started = true; backupProgress(n, rows.length); }
@@ -78,25 +64,38 @@ export async function sync() {
   } finally { running = false; }
 }
 
-/** Brings in what changed in the cloud since the last time (the other phone's work). Only changed rows are read, so it is cheap to repeat. */
+/** Fetches what changed in one space since the last time. Only changed rows are read, so it is cheap to repeat. */
+async function pullSpace(space: string, headers: Record<string, string>) {
+  const key = `pulledAt:${space}`;
+  const since = Number(getMeta(key) ?? 0);
+  const { parent, cid } = spaceUrl(space);
+  const r = await call(`${parent}:runQuery`, {
+    method: 'POST', headers,
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: cid }], where: { fieldFilter: { field: { fieldPath: 'u' }, op: 'GREATER_THAN', value: { integerValue: String(since) } } } } }),
+  });
+  const rows: Row[] = (r as any[]).filter((x) => x.document).map((x) => {
+    const d = x.document;
+    const [coll, id] = d.name.split('/').pop().split('__');
+    return { space, coll: coll as Coll, id, json: d.fields.j.stringValue, updatedAt: Number(d.fields.u.integerValue) };
+  });
+  if (rows.length) { mergeRemote(rows); setMeta(key, String(Math.max(since, ...rows.map((x) => x.updatedAt)))); }
+}
+
+/** Spaces this phone reads: the catalog and its own branch; the owner also reads every branch. */
+export function spacesToPull(): string[] {
+  if (getMeta('role') !== 'owner') return ['cat', 'own'];
+  let ids: string[] = [];
+  try { ids = (JSON.parse(getMeta('branches') ?? '[]') as { id: string }[]).map((b) => b.id); } catch { /* none yet */ }
+  return ['cat', ...ids];
+}
+
 export async function pull() {
-  if (!cloudReady || !getMeta('refresh') || !getMeta('uid')) return;
+  if (!allowed()) return;
   try {
-    const since = Number(getMeta('pulledAt') ?? 0);
-    const parent = base().replace(/\/docs$/, '');
-    const r = await call(`${parent}:runQuery`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'docs' }], where: { fieldFilter: { field: { fieldPath: 'u' }, op: 'GREATER_THAN', value: { integerValue: String(since) } } } } }),
-    });
-    const rows: Row[] = (r as any[]).filter((x) => x.document).map((x) => {
-      const d = x.document;
-      const [coll, id] = d.name.split('/').pop().split('__');
-      return { coll: coll as Coll, id, json: d.fields.j.stringValue, updatedAt: Number(d.fields.u.integerValue) };
-    });
-    if (rows.length) { mergeRemote(rows); setMeta('pulledAt', String(Math.max(since, ...rows.map((x) => x.updatedAt)))); }
+    const headers = { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' };
+    for (const space of spacesToPull()) await pullSpace(space, headers);
   } catch { /* no internet: try again later */ }
 }
 
-/** Sends our changes first, then fetches the other phone's, so nothing of ours is overwritten. */
+/** Sends our changes first, then fetches the other phones', so nothing of ours is overwritten. */
 export async function syncAll() { await sync(); await pull(); }

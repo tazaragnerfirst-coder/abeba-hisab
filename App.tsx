@@ -6,9 +6,10 @@ import { Figtree_400Regular, Figtree_700Bold, useFonts } from '@expo-google-font
 import NetInfo from '@react-native-community/netinfo';
 import { StatusBar } from 'expo-status-bar';
 import { Bills, NO_BILLS, addLines, addTo, dropBill, removeOne, restoreBill, setTag } from './src/bills';
-import { getMeta, newId, setMeta } from './src/db';
+import { getMeta, newId, setMeta, useData } from './src/db';
 import { Cart, Nav, Route } from './src/nav';
-import { syncAll } from './src/sync';
+import { needsAuth, refreshAll } from './src/account';
+import Auth from './src/auth/Auth';
 import { Slide } from './src/slide';
 import { fetchUpdate, restartIfReady } from './src/update';
 import { OWNER } from './src/variant';
@@ -27,6 +28,7 @@ import Damaged from './src/screens/Damaged';
 import { NoteEdit, Notes } from './src/screens/Notes';
 
 function WorkerApp() {
+  useData(); // sign-in state changes show up at once
   const [fontsLoaded, fontError] = useFonts({ Figtree_400Regular, Figtree_700Bold });
   const [stack, setStack] = useState<Route[]>([{ name: 'sale' }]);
   // open bills stay on the phone, so closing the app does not lose them
@@ -84,13 +86,14 @@ function WorkerApp() {
   });
 
   useEffect(() => {
-    const net = NetInfo.addEventListener((s) => { if (s.isConnected) { syncAll(); fetchUpdate().then((r) => r && idle.current && restartIfReady()); } });
-    const app = AppState.addEventListener('change', (s) => { if (s === 'active') { syncAll(); fetchUpdate().then((r) => r && idle.current && restartIfReady()); } });
-    const timer = setInterval(syncAll, 5 * 60 * 1000);
+    const net = NetInfo.addEventListener((s) => { if (s.isConnected) { refreshAll(); fetchUpdate().then((r) => r && idle.current && restartIfReady()); } });
+    const app = AppState.addEventListener('change', (s) => { if (s === 'active') { refreshAll(); fetchUpdate().then((r) => r && idle.current && restartIfReady()); } });
+    const timer = setInterval(refreshAll, 5 * 60 * 1000);
     return () => { net(); app.remove(); clearInterval(timer); };
   }, []);
 
   if (!fontsLoaded && !fontError) return null;
+  if (needsAuth(false)) return <SafeAreaProvider><StatusBar style="dark" /><Auth owner={false} onOwnerReady={() => {}} /></SafeAreaProvider>;
 
   const screen = () => {
     switch (route.name) {

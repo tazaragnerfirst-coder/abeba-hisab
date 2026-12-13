@@ -2,18 +2,20 @@ import * as Updates from 'expo-updates';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import app from '../../app.json';
-import { getMeta, put, settings, useData } from '../db';
+import { getMeta, put, setMeta, settings, useData } from '../db';
 import { dateText, timeText } from '../logic';
 import { Nav, Route } from '../nav';
 import { handover, share, sms } from '../report';
-import { cloudReady, restore, signIn, sync } from '../sync';
+import { signOut } from '../account';
+import { cloudReady, pull, signedIn, sync } from '../sync';
 import { updateNow } from '../update';
-import { Btn, C, Card, Field, Row, T, num } from '../ui';
+import { Btn, C, Card, Field, Row, T, confirm, num } from '../ui';
 
 export function savedText() {
   const at = Number(getMeta('syncedAt'));
   if (!cloudReady) return 'Online backup is not set up yet';
-  if (!getMeta('refresh')) return 'Online backup: not signed in';
+  if (!signedIn()) return 'Online backup: not signed in';
+  if (getMeta('role') === 'worker' && getMeta('status') !== 'approved') return 'Waiting for the owner to approve';
   if (getMeta('syncError')) return `Not saved online yet (${getMeta('syncError')})`;
   return at ? `Last saved online: ${dateText(at)}, ${timeText(at)}` : 'Not saved online yet';
 }
@@ -30,7 +32,8 @@ export default function Manage({ nav, owner }: { nav: Nav; owner?: boolean }) {
     ['Damaged', 'Dried and broken items with photos', { name: 'damaged' }],
     ['Settings', 'Asking price, backup', { name: 'settings' }],
   ];
-  const links = owner ? rows.filter(([t]) => t !== 'Settings') : rows; // the owner has Settings as its own tab
+  // the owner has Settings as its own tab; counting, damage and asset checks belong to the branch workers; shower prices are set per branch
+  const links = owner ? rows.filter(([t]) => !['Settings', 'Shower prices', 'Stock count', 'Damaged', 'Shop assets'].includes(t)) : rows;
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
       <T size={26} bold>{owner ? 'Items' : 'Manage'}</T>
@@ -53,8 +56,6 @@ export function Settings({ nav }: { nav: Nav }) {
   const current = settings();
   const [markup, setMarkup] = useState(String(current.markup));
   const [lowAt, setLowAt] = useState(String(current.lowAt));
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
   const [note, setNote] = useState('');
   const { isUpdatePending } = Updates.useUpdates();
@@ -69,13 +70,12 @@ export function Settings({ nav }: { nav: Nav }) {
       <Btn kind="main" label="Save" onPress={() => { put('settings', { id: 'main', markup: num(markup), lowAt: num(lowAt) }); sync(); nav.back(); }} />
       <T size={18} bold style={{ marginTop: 12 }}>Online backup</T>
       <T color={C.muted}>{savedText()}</T>
-      {cloudReady && (getMeta('refresh')
-        ? <View style={{ gap: 10 }}><Btn label="Save online now" onPress={() => run(sync, 'Saved')} /><Btn label="Get data from backup" onPress={() => run(restore, 'Done')} /></View>
-        : <View style={{ gap: 10 }}>
-            <Row><Field label="Email" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} /></Row>
-            <Row><Field label="Password" secureTextEntry value={password} onChangeText={setPassword} /></Row>
-            <Btn kind="on" label="Sign in" onPress={() => run(() => signIn(email, password), 'Signed in')} />
-          </View>)}
+      {cloudReady && signedIn() && <View style={{ gap: 10 }}><Btn label="Save online now" onPress={() => run(sync, 'Saved')} /><Btn label="Get the latest from the shop" onPress={() => run(pull, 'Done')} /></View>}
+      <T size={18} bold style={{ marginTop: 12 }}>Account</T>
+      <T color={C.muted}>{`+251 ${getMeta('phone') ?? ''} · ${getMeta('role') === 'owner' ? 'Owner' : `Branch: ${getMeta('branchName') || '-'}`}`}</T>
+      {getMeta('role') === 'owner' && <T color={C.muted}>Shop code: {getMeta('shop')}</T>}
+      {getMeta('role') !== 'owner' && !(signedIn() && getMeta('status') === 'approved') && <Btn kind="on" label="Connect to the shop" onPress={() => setMeta('skipAuth', '')} />}
+      <Btn label="Sign out" onPress={() => confirm('Sign out? Data on this phone stays.', signOut)} />
       {!!message && <T>{message}</T>}
       <T size={18} bold style={{ marginTop: 12 }}>App version</T>
       <T color={C.muted}>{Updates.createdAt ? `Current version from ${dateText(Updates.createdAt.getTime())}, ${timeText(Updates.createdAt.getTime())}` : `Version ${app.expo.version}`}</T>

@@ -1,8 +1,41 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    function signed() { return request.auth != null; }
+
+    // which shop an account belongs to (each account reads and writes only its own)
+    match /accounts/{uid} {
+      allow read, write: if signed() && request.auth.uid == uid;
+    }
+
+    match /shops/{shop} {
+      function isOwner() { return signed() && get(/databases/$(database)/documents/shops/$(shop)).data.owner == request.auth.uid; }
+      function member() { return signed() && exists(/databases/$(database)/documents/shops/$(shop)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/shops/$(shop)/members/$(request.auth.uid)).data.status == 'approved'; }
+
+      // a worker looks a shop up by its code; nobody can list all shops
+      allow get: if signed();
+      allow create: if signed() && request.resource.data.owner == request.auth.uid;
+      allow update, delete: if isOwner();
+
+      match /members/{uid} {
+        allow get: if signed() && (request.auth.uid == uid || isOwner());
+        allow list: if isOwner();
+        // a worker asks to join: pending only. The owner decides.
+        allow create: if signed() && request.auth.uid == uid && request.resource.data.status == 'pending';
+        allow update, delete: if isOwner();
+      }
+
+      // shared catalog and settings: the owner and approved workers
+      match /catalog/{doc} {
+        allow read, write: if isOwner() || member();
+      }
+
+      // one branch's data: the owner, and the approved workers of that branch
+      match /branches/{branch}/docs/{doc} {
+        allow read, write: if isOwner() || (member()
+          && get(/databases/$(database)/documents/shops/$(shop)/members/$(request.auth.uid)).data.branch == branch);
+      }
     }
   }
 }

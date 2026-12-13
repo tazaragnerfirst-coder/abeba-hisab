@@ -4,7 +4,8 @@ import { changeOf, change, dateText, dayKey, dayAt, lastDays, summary } from '..
 import { Nav } from '../nav';
 import { lowStock } from '../report';
 import { savedText } from '../screens/Manage';
-import { C, Card, NoteButton, Num, Row, T, money } from '../ui';
+import { membersCached } from '../account';
+import { Btn, C, Card, NoteButton, Num, Row, T, money } from '../ui';
 
 /** The owner's first screen: today at a glance, the last 7 days, and what needs attention. */
 export default function OwnerHome({ nav }: { nav: Nav }) {
@@ -29,6 +30,12 @@ export default function OwnerHome({ nav }: { nav: Nav }) {
         <View><T size={14} color={C.muted}>{dateText(now)}</T><T size={26} bold>Today</T></View>
         <NoteButton onPress={() => nav.go({ name: 'notes' })} />
       </Row>
+      {(() => {
+        const waiting = membersCached().filter((m) => m.status === 'pending').length;
+        return waiting > 0
+          ? <Card style={{ gap: 8, borderWidth: 2, borderColor: C.orange }}><T bold>{waiting} worker{waiting > 1 ? 's' : ''} waiting for your approval</T><Btn kind="main" label="Review" onPress={() => nav.go({ name: 'branches' })} /></Card>
+          : null;
+      })()}
       <Card>
         <T size={14}>Sales today ({s.count})</T>
         <T size={40} bold><Num value={s.total} size={40} bold /> <T size={18}>birr</T></T>
@@ -61,6 +68,7 @@ export default function OwnerHome({ nav }: { nav: Nav }) {
         {owed.length > 0 && <Row style={{ justifyContent: 'space-between' }}><T>Change owed to customers</T><T bold>{money(owed.reduce((a, x) => a + changeOf(x), 0))}</T></Row>}
         <T size={13} color={C.muted}>{savedText()}</T>
       </Card>
+      <Btn label="Branches" onPress={() => nav.go({ name: 'branches' })} />
       {getMeta('refresh') ? null : <T color={C.red}>Not signed in. Open Settings and sign in to get the shop's data.</T>}
     </ScrollView>
   );

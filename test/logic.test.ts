@@ -54,3 +54,30 @@ test('owner figures', () => {
   assert.equal(change(600, 300), 100);
   assert.equal(change(600, 0), null);
 });
+
+import { authMessage, branchFor, branchesOf, cleanCode, emailFor, makeCode, phoneDigits, phoneShow, validPin, type Member } from '../src/account-logic.ts';
+
+test('phone numbers and PINs', () => {
+  for (const x of ['0911234567', '+251 911 23 45 67', '251911234567', '911 23 45 67', '0711234567']) assert.equal(phoneDigits(x).length, 9, x);
+  for (const x of ['', '12345', '0811234567', '09112345']) assert.equal(phoneDigits(x), '', x);
+  assert.equal(phoneShow('911234567'), '911 23 45 67');
+  assert.equal(phoneShow('9112'), '911 2');
+  assert.equal(emailFor('911234567'), '911234567@abeba.app');
+  assert.ok(validPin('012345') && !validPin('12345') && !validPin('12345a'));
+});
+
+test('shop codes', () => {
+  for (let i = 0; i < 50; i++) assert.match(makeCode(), /^[A-HJKMNP-Z2-9]{6}$/);
+  assert.equal(cleanCode(' ab-7k29x '), 'AB7K29');
+});
+
+test('branches group approved workers', () => {
+  const m = (uid: string, branch: string, branchName: string, status: Member['status']): Member => ({ uid, name: uid, phone: '9', branch, branchName, status });
+  const list = [m('a', 'b1', 'Bole', 'approved'), m('b', 'b1', 'Bole', 'approved'), m('c', 'b2', 'Piassa', 'approved'), m('d', '', 'Mexico', 'pending'), m('e', 'b3', 'Old', 'removed')];
+  const b = branchesOf(list);
+  assert.deepEqual(b.map((x) => [x.name, x.members.length]), [['Bole', 2], ['Piassa', 1]]);
+  assert.equal(branchFor(list, ' bole ', () => 'new'), 'b1');
+  assert.equal(branchFor(list, 'Mexico', () => 'new'), 'new');
+  assert.match(authMessage('EMAIL_EXISTS'), /already has an account/);
+  assert.match(authMessage('INVALID_LOGIN_CREDENTIALS'), /Wrong number or PIN/);
+});
