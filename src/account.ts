@@ -1,7 +1,7 @@
 // Phone + PIN accounts, the shop, branches and the owner's approval. Everything is stored in Firebase through its REST API.
 import config from '../config.json';
 import { authMessage, branchFor, branchesOf, cleanCode, emailFor, makeCode, Member } from './account-logic';
-import { getMeta, markAllDirty, newId, setMeta, stampStock } from './db';
+import { getMeta, markAllDirty, newId, resetLocal, setMeta, stampStock } from './db';
 import { call, root, signedIn, syncAll, token } from './sync';
 
 const key = () => config.firebaseApiKey;
@@ -17,6 +17,14 @@ async function identity(endpoint: 'signUp' | 'signInWithPassword', digits: strin
   setMeta('uid', r.localId); setMeta('refresh', r.refreshToken); setMeta('phone', digits);
 }
 
+/** Remembers whose data is on this phone. If another shop or branch signs in here, the old data is cleared first; otherwise the phone's data goes up. */
+function claimData(tag: string, upload: boolean) {
+  const old = getMeta('dataOf');
+  if (old && old !== tag) resetLocal();
+  else if (upload) markAllDirty();
+  setMeta('dataOf', tag);
+}
+
 const field = (d: any, k: string): string => d?.fields?.[k]?.stringValue ?? '';
 
 /** Creates the account. Returns nothing; the shop is created (owner) or joined (worker) next. */
@@ -30,6 +38,7 @@ export async function signInPhone(digits: string, pin: string): Promise<'ready' 
     if (!acc) return getMeta('shop') ? 'ready' : 'join';
     setMeta('shop', field(acc, 'shop')); setMeta('role', field(acc, 'role')); setMeta('name', field(acc, 'name'));
     if (field(acc, 'role') === 'worker') await checkStatus();
+    else if (field(acc, 'role') === 'owner') claimData(`${field(acc, 'shop')}:owner`, false);
     return 'ready';
   } catch (e) { return fail(e); }
 }
@@ -49,6 +58,7 @@ export async function createShop(name: string): Promise<string> {
       if (res.status === 409) continue; // code taken: try another
       if (!res.ok) throw new Error((await res.json())?.error?.message ?? `HTTP ${res.status}`);
       await saveAccount(code, 'owner', name);
+      claimData(`${code}:owner`, false);
       return code;
     }
     throw new Error('Could not make a shop code. Try again.');
@@ -106,7 +116,7 @@ export async function checkStatus() {
     const first = status === 'approved' && (getMeta('status') !== 'approved' || getMeta('branch') !== branch);
     setMeta('status', status);
     if (status === 'approved') { setMeta('branch', branch); setMeta('branchName', field(m, 'branchName')); }
-    if (first) markAllDirty();
+    if (first) claimData(`${getMeta('shop')}:${branch}`, true);
   } catch { /* no internet: ask again later */ }
 }
 

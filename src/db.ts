@@ -203,4 +203,14 @@ export function mergeRemote(rows: Row[]) {
 /** Everything on this phone is sent again (after joining a different shop or branch). */
 /** Stock records that were never changed have updatedAt 0, so the owner's "newer than" fetch skipped them. Give those with a count a real time and send them. */
 export const stampStock = () => db.runSync("UPDATE docs SET updatedAt = ?, dirty = 1 WHERE space = 'own' AND coll = 'stock' AND updatedAt = 0 AND json_extract(json, '$.qty') > 0", Date.now());
+/** Another shop or branch is about to use this phone: drop what belongs to the old one (sales, stock, catalog) so it never reaches the new one. */
+export function resetLocal() {
+  db.withTransactionSync(() => {
+    db.runSync('DELETE FROM docs WHERE updatedAt > 0');
+    db.runSync("DELETE FROM meta WHERE k LIKE 'pulledAt:%' OR k IN ('members', 'branches', 'syncedAt', 'syncError')");
+  });
+  emit();
+}
+/** Pending (unsent) changes on this phone. */
+export const pendingCount = () => db.getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM docs WHERE dirty = 1')?.n ?? 0;
 export const markAllDirty = () => { stampStock(); db.runSync("UPDATE docs SET dirty = 1 WHERE updatedAt > 0 AND space IN ('own', 'cat')"); emit(); };

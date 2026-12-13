@@ -1,3 +1,4 @@
+import ClockWarning from '../ClockWarning';
 import { ScrollView, View } from 'react-native';
 import { all, floatFor, getMeta, useData } from '../db';
 import { changeOf, change, dateText, dayKey, dayAt, lastDays, summary } from '../logic';
@@ -36,6 +37,7 @@ export default function OwnerHome({ nav }: { nav: Nav }) {
           ? <Card style={{ gap: 8, borderWidth: 2, borderColor: C.orange }}><T bold>{waiting} worker{waiting > 1 ? 's' : ''} waiting for your approval</T><Btn kind="main" label="Review" onPress={() => nav.go({ name: 'branches' })} /></Card>
           : null;
       })()}
+      <ClockWarning />
       <Card>
         <T size={14}>Sales today ({s.count})</T>
         <T size={40} bold><Num value={s.total} size={40} bold /> <T size={18}>birr</T></T>

@@ -2,7 +2,7 @@ import * as Updates from 'expo-updates';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import app from '../../app.json';
-import { getMeta, put, setMeta, settings, useData } from '../db';
+import { getMeta, pendingCount, put, setMeta, settings, useData } from '../db';
 import { dateText, timeText } from '../logic';
 import { Nav, Route } from '../nav';
 import { handover, share, sms } from '../report';
@@ -75,7 +75,7 @@ export function Settings({ nav }: { nav: Nav }) {
       <T color={C.muted}>{`+251 ${getMeta('phone') ?? ''} · ${getMeta('role') === 'owner' ? 'Owner' : `Branch: ${getMeta('branchName') || '-'}`}`}</T>
       {getMeta('role') === 'owner' && <T color={C.muted}>Shop code: {getMeta('shop')}</T>}
       {getMeta('role') !== 'owner' && !(signedIn() && getMeta('status') === 'approved') && <Btn kind="on" label="Connect to the shop" onPress={() => setMeta('skipAuth', '')} />}
-      <Btn label="Sign out" onPress={() => confirm('Sign out? Data on this phone stays.', signOut)} />
+      <Btn label="Sign out" onPress={() => confirm(pendingCount() > 0 ? `${pendingCount()} changes are not saved online yet. Tap "Save online now" first. Sign out anyway?` : 'Sign out? Data on this phone stays.', signOut)} />
       {!!message && <T>{message}</T>}
       <T size={18} bold style={{ marginTop: 12 }}>App version</T>
       <T color={C.muted}>{Updates.createdAt ? `Current version from ${dateText(Updates.createdAt.getTime())}, ${timeText(Updates.createdAt.getTime())}` : `Version ${app.expo.version}`}</T>

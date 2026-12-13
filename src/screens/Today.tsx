@@ -1,3 +1,4 @@
+import ClockWarning from '../ClockWarning';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import Calculator from '../calculator';
@@ -37,6 +38,7 @@ export default function Today({ nav }: { nav: Nav }) {
         <View><T size={14} color={C.muted}>{dateText(now)}</T><T size={26} bold>Today</T></View>
         <Row><Calculator /><NoteButton onPress={() => nav.go({ name: 'notes' })} /></Row>
       </Row>
+      <ClockWarning />
       {open > 0 && <Btn label={`${open} bill(s) not charged yet`} onPress={nav.home} />}
 
       <Card>

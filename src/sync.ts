@@ -3,6 +3,7 @@ import config from '../config.json';
 import { backupDone, backupProgress } from './progress';
 import { Coll, Row, dirtyRows, getMeta, markClean, mergeRemote, setMeta } from './db';
 
+const HOUR = 3600000;
 export const cloudReady = !!(config.firebaseApiKey && config.firebaseProjectId);
 export const root = () => `https://firestore.googleapis.com/v1/projects/${config.firebaseProjectId}/databases/(default)/documents`;
 export const shopPath = () => `${root()}/shops/${getMeta('shop')}`;
@@ -15,6 +16,8 @@ export async function call(url: string, init?: RequestInit) {
   const timer = setTimeout(() => abort.abort(), 20000);
   try {
     const res = await fetch(url, { ...init, signal: abort.signal });
+    const server = Date.parse(res.headers.get('date') ?? ''); // the server's clock tells whether this phone's date is wrong
+    if (server) { const skew = Math.round((Date.now() - server) / 60000); if (String(skew) !== getMeta('skewMin')) setMeta('skewMin', String(skew)); }
     const body = await res.json();
     if (!res.ok) throw new Error(body?.error?.message ?? `HTTP ${res.status}`);
     return body;
@@ -67,7 +70,12 @@ export async function sync() {
 /** Fetches what changed in one space since the last time. Only changed rows are read, so it is cheap to repeat. */
 async function pullSpace(space: string, headers: Record<string, string>) {
   const key = `pulledAt:${space}`;
-  const since = Number(getMeta(key) ?? 0);
+  const now = Date.now();
+  // Once in a while look further back: a phone that was offline sends changes older than what we have already seen.
+  const fullKey = `pulledFull:${space}`;
+  const full = now - Number(getMeta(fullKey) ?? 0) > 12 * HOUR;
+  const seen = Math.min(Number(getMeta(key) ?? 0), now);
+  const since = full ? Math.max(0, seen - 7 * 24 * HOUR) : seen;
   const { parent, cid } = spaceUrl(space);
   const r = await call(`${parent}:runQuery`, {
     method: 'POST', headers,
@@ -78,7 +86,10 @@ async function pullSpace(space: string, headers: Record<string, string>) {
     const [coll, id] = d.name.split('/').pop().split('__');
     return { space, coll: coll as Coll, id, json: d.fields.j.stringValue, updatedAt: Number(d.fields.u.integerValue) };
   });
-  if (rows.length) { mergeRemote(rows); setMeta(key, String(Math.max(since, ...rows.map((x) => x.updatedAt)))); }
+  if (rows.length) mergeRemote(rows);
+  if (full) setMeta(fullKey, String(now));
+  // a row stamped in the future (a phone with a wrong date) must not push "seen" past now, or later changes would be skipped
+  setMeta(key, String(Math.min(now, Math.max(seen, ...rows.map((x) => x.updatedAt)))));
 }
 
 /** Spaces this phone reads: the catalog and its own branch; the owner also reads every branch. */
@@ -99,3 +110,6 @@ export async function pull() {
 
 /** Sends our changes first, then fetches the other phones', so nothing of ours is overwritten. */
 export async function syncAll() { await sync(); await pull(); }
+
+/** True when this phone's clock is more than a day away from the server's, so its sales would not reach the others. */
+export const clockOff = () => Math.abs(Number(getMeta('skewMin') ?? 0)) > 24 * 60;
