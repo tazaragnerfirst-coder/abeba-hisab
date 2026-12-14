@@ -2,6 +2,7 @@
 // Data is kept in "spaces": 'cat' = the shop's shared catalog and settings, 'own' = this phone's branch,
 // and (owner app only) one space per branch id. Prices are shared; stock, sales and the rest belong to a branch.
 import * as SQLite from 'expo-sqlite';
+import { Platform } from 'react-native';
 import { useSyncExternalStore } from 'react';
 import { Item, Line, Move, Note, Sale, Settings, dayKey } from './logic';
 
@@ -11,6 +12,17 @@ type Colls = { items: Item; catalog: CatDoc; stock: StockDoc; sales: Sale; moves
 export type Coll = keyof Colls;
 
 const db = SQLite.openDatabaseSync('abeba.db');
+
+/** Like getAllSync, but on the web (where one call may return only about 1 MB) the rows come a few at a time. Photos live inside the records. */
+function many<T>(sql: string, ...params: (string | number | null)[]): T[] {
+  if (Platform.OS !== 'web') return db.getAllSync<T>(sql, ...params);
+  const out: T[] = [];
+  for (let at = 0; ; at += 6) {
+    const part = db.getAllSync<T>(`${sql} ORDER BY space, coll, id LIMIT 6 OFFSET ${at}`, ...params);
+    out.push(...part);
+    if (part.length < 6) return out;
+  }
+}
 db.execSync(`PRAGMA journal_mode = WAL;
 CREATE TABLE IF NOT EXISTS docs (space TEXT NOT NULL DEFAULT 'own', coll TEXT, id TEXT, json TEXT, updatedAt INTEGER, dirty INTEGER, PRIMARY KEY (space, coll, id));
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);`);
@@ -75,11 +87,11 @@ const stocksOf = (id?: string): Map<string, StockDoc[]> => {
 export function all<C extends Coll>(coll: C): Colls[C][] {
   if (coll === 'items') {
     const st = stocksOf();
-    return db.getAllSync<{ json: string }>("SELECT json FROM docs WHERE coll = 'catalog'").map((r) => { const c: CatDoc = JSON.parse(r.json); return mergeItem(c, st.get(c.id) ?? []); }) as Colls[C][];
+    return many<{ json: string }>("SELECT json FROM docs WHERE coll = 'catalog'").map((r) => { const c: CatDoc = JSON.parse(r.json); return mergeItem(c, st.get(c.id) ?? []); }) as Colls[C][];
   }
-  if (coll === 'settings' || coll === 'catalog') return db.getAllSync<{ json: string }>('SELECT json FROM docs WHERE coll = ?', coll).map((r) => JSON.parse(r.json));
+  if (coll === 'settings' || coll === 'catalog') return many<{ json: string }>('SELECT json FROM docs WHERE coll = ?', coll).map((r) => JSON.parse(r.json));
   const v = viewOf(coll);
-  return db.getAllSync<{ json: string }>(`SELECT json FROM docs WHERE coll = ? AND space IN (${v.map(() => '?').join(',')})`, coll, ...v).map((r) => JSON.parse(r.json));
+  return many<{ json: string }>(`SELECT json FROM docs WHERE coll = ? AND space IN (${v.map(() => '?').join(',')})`, coll, ...v).map((r) => JSON.parse(r.json));
 }
 export function get<C extends Coll>(coll: C, id: string): Colls[C] | undefined {
   if (coll === 'items') {
@@ -193,7 +205,7 @@ for (const [id, kind, name] of [['shower', 'shower', 'Shower'], ['soap', 'extra'
 export const getMeta = (k: string) => db.getFirstSync<{ v: string }>('SELECT v FROM meta WHERE k = ?', k)?.v;
 export function setMeta(k: string, v: string) { db.runSync('INSERT OR REPLACE INTO meta VALUES (?, ?)', k, v); emit(); }
 export type Row = { space: string; coll: Coll; id: string; json: string; updatedAt: number };
-export const dirtyRows = () => db.getAllSync<Row>('SELECT space, coll, id, json, updatedAt FROM docs WHERE dirty = 1');
+export const dirtyRows = () => many<Row>('SELECT space, coll, id, json, updatedAt FROM docs WHERE dirty = 1');
 export const markClean = (r: Row) => db.runSync('UPDATE docs SET dirty = 0 WHERE space = ? AND coll = ? AND id = ? AND updatedAt = ?', r.space, r.coll, r.id, r.updatedAt);
 export function mergeRemote(rows: Row[]) {
   db.withTransactionSync(() => {
@@ -217,7 +229,7 @@ export function resetLocal() {
 }
 /** One space's sales and when anything in it last changed (for the owner's branch list). */
 export const spaceInfo = (space: string): { sales: Sale[]; lastAt: number } => ({
-  sales: db.getAllSync<{ json: string }>("SELECT json FROM docs WHERE space = ? AND coll = 'sales'", space).map((r) => JSON.parse(r.json)),
+  sales: many<{ json: string }>("SELECT json FROM docs WHERE space = ? AND coll = 'sales'", space).map((r) => JSON.parse(r.json)),
   lastAt: db.getFirstSync<{ m: number | null }>('SELECT MAX(updatedAt) AS m FROM docs WHERE space = ?', space)?.m ?? 0,
 });
 /** Pending (unsent) changes on this phone. */
