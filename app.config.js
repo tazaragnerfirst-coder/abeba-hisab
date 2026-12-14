@@ -10,5 +10,8 @@ module.exports = ({ config: base }) => ({
   updates: config.easProjectId
     ? { url: `https://u.expo.dev/${config.easProjectId}`, checkAutomatically: 'ON_LOAD', fallbackToCacheTimeout: 0, requestHeaders: { 'expo-channel-name': owner ? 'owner' : 'production' } }
     : { enabled: false },
+  web: { bundler: 'metro', output: 'single', name: owner ? 'Abeba Owner' : 'Abeba Hisab', shortName: owner ? 'Abeba Owner' : 'Abeba', themeColor: '#F39230', backgroundColor: '#F1F1F3' },
+  // the web page lives at a sub-path on GitHub Pages
+  experiments: { ...base.experiments, ...(process.env.WEB_BASE ? { baseUrl: process.env.WEB_BASE } : {}) },
   extra: { variant: owner ? 'owner' : 'worker', ...(config.easProjectId ? { eas: { projectId: config.easProjectId } } : {}) },
 });
