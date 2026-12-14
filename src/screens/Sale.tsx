@@ -1,7 +1,7 @@
 import { useDeferredValue, useState } from 'react';
 import { Image, Pressable, ScrollView, View } from 'react-native';
 import Calculator from '../calculator';
-import { items, settings, useData } from '../db';
+import { getMeta, items, setMeta, settings, useData } from '../db';
 import { Item, Line, askPrice, dateText, describe, lineOf as toLine, totals } from '../logic';
 import { Cart, Nav } from '../nav';
 import { Tabs } from '../slide';
@@ -14,6 +14,7 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
   const [tab, setTab] = useState<'flower' | 'pot' | 'supply'>('flower');
   const [q, setQ] = useState('');
   const [sheet, setSheet] = useState<'shower' | 'extras' | 'bills' | null>(null);
+  const [dense, setDense] = useState(getMeta('dense') === '1'); // one item per row, so more fit on the screen
   const [fresh, setFresh] = useState(false); // "New customer" chosen, nothing tapped yet
   const all = items();
   const { markup } = settings();
@@ -61,14 +62,31 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
         </Pressable>
       </Row>
       <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6, gap: 8, backgroundColor: C.bg, zIndex: 1 }}>
-        <SearchBox value={q} onChange={setQ} />
+        <Row style={{ gap: 8 }}>
+          <View style={{ flex: 1 }}><SearchBox value={q} onChange={setQ} /></View>
+          <Pressable accessibilityRole="button" accessibilityLabel={dense ? 'Show big cards' : 'Show a compact list'} onPress={() => { setDense(!dense); setMeta('dense', dense ? '0' : '1'); }} style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+            {dense ? <><View style={{ flexDirection: 'row', gap: 4 }}><View style={{ width: 11, height: 11, borderRadius: 3, backgroundColor: C.ink }} /><View style={{ width: 11, height: 11, borderRadius: 3, backgroundColor: C.ink }} /></View><View style={{ flexDirection: 'row', gap: 4 }}><View style={{ width: 11, height: 11, borderRadius: 3, backgroundColor: C.ink }} /><View style={{ width: 11, height: 11, borderRadius: 3, backgroundColor: C.ink }} /></View></> : <>{[0, 1, 2].map((n) => <View key={n} style={{ width: 22, height: 4, borderRadius: 2, backgroundColor: C.ink }} />)}</>}
+          </Pressable>
+        </Row>
         {!search && <Tabs options={[['flower', 'Flowers'], ['pot', 'Pots'], ['supply', 'Supplies']] as const} value={tab} onChange={setTab} />}
       </View>
       <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 14, paddingBottom: 12 }}>
         {list.length === 0 && (search
           ? <T color={C.muted} style={{ margin: 12 }}>Nothing found</T>
           : <Btn label={tab === 'flower' ? 'Add your first flower' : tab === 'pot' ? 'Add your first pot' : 'Add your first supply'} onPress={() => nav.go({ name: 'item', kind: tab })} style={{ margin: 6, flex: 1 }} />)}
-        {list.map((i) => (
+        {list.map((i) => dense ? (
+          <Pressable key={i.id} accessibilityRole="button" accessibilityLabel={`Add ${i.name}`} onPress={() => add([toLine(i, markup)])} onLongPress={() => nav.go({ name: 'item', kind: i.kind, id: i.id })} style={{ width: '100%', paddingHorizontal: 6, paddingVertical: 4 }}>
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 8, backgroundColor: C.soft, borderWidth: 2, borderColor: inCart(i.id) ? C.orange : C.soft }}>
+              {i.photo ? <Image source={{ uri: i.photo }} style={{ width: 48, height: 48, borderRadius: 14 }} /> : <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: '#E8E8EC' }} />}
+              <View style={{ flex: 1 }}>
+                <T bold lines={1}>{i.name}</T>
+                <T size={12} color={i.qty <= 0 ? C.red : C.muted}>{i.qty} left</T>
+              </View>
+              {inCart(i.id) > 0 && <T bold color={C.orangeText}>x{inCart(i.id)}</T>}
+              <T size={20} bold>{price(i)}</T>
+            </Card>
+          </Pressable>
+        ) : (
           <View key={i.id} style={{ width: '50%', padding: 6 }}>
             {/* tapping the card adds one; holding it edits the item */}
             <Pressable accessibilityRole="button" accessibilityLabel={`Add ${i.name}`} onPress={() => add([toLine(i, markup)])} onLongPress={() => nav.go({ name: 'item', kind: i.kind, id: i.id })} style={({ pressed }) => pressed && { opacity: 0.8 }}>

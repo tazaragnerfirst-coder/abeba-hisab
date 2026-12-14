@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
-import { all, useData } from '../db';
+import { all, getMeta, spaceInfo, useData } from '../db';
+import { OWNER } from '../variant';
 import { MONTHS, Sale, dateText, dayKey, describe, ethDate, howPaid, timeText } from '../logic';
 import { Nav } from '../nav';
 import { Cut, Entry, Paper } from '../receipt';
@@ -21,12 +22,16 @@ export default function History({ nav }: { nav: Nav }) {
   const [y, setY] = useState(last.y ?? String(e.year));
   const [m, setM] = useState(last.m ?? String(e.month));
   const [d, setD] = useState(last.d ?? String(e.day));
+  const [way, setWay] = useState<'all' | 'cash' | 'bank' | 'telebirr'>('all');
   last = { range, y, m, d };
+  // the owner sees which branch made each sale
+  const branchOf = new Map<string, string>();
+  if (OWNER) { try { for (const b of JSON.parse(getMeta('branches') ?? '[]') as { id: string; name: string }[]) for (const x of spaceInfo(b.id).sales) branchOf.set(x.id, b.name); } catch { /* none */ } }
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
   start.setDate(start.getDate() - 6);
 
-  const list = all('sales').filter((s) => {
+  const list = all('sales').filter((s) => (way === 'all' || (s.method ?? 'cash') === way)).filter((s) => {
     if (range === 'today') return dayKey(s.at) === dayKey(now);
     if (range === 'week') return s.at >= start.getTime();
     const x = ethDate(s.at);
@@ -52,6 +57,7 @@ export default function History({ nav }: { nav: Nav }) {
           <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>History</T><Btn label="Close" onPress={nav.back} /></Row>
           <Tabs options={[['today', 'Today'], ['week', '7 days'], ['month', MONTHS[e.month - 1]], ['date', 'Pick date']] as const} value={range} onChange={setRange} />
           {range === 'date' && <Row><Field label="Year" keyboardType="number-pad" value={y} onChangeText={setY} /><Field label="Month (1-13)" keyboardType="number-pad" value={m} onChangeText={setM} /><Field label="Day" keyboardType="number-pad" value={d} onChangeText={setD} /></Row>}
+          <Row>{(['all', 'cash', 'bank', 'telebirr'] as const).map((k) => <Btn key={k} kind={way === k ? 'on' : 'plain'} label={k === 'all' ? 'All' : k === 'cash' ? 'Cash' : k === 'bank' ? 'Bank' : 'Telebirr'} onPress={() => setWay(k)} style={{ flex: 1, paddingHorizontal: 6 }} />)}</Row>
           {days.length > 1 && <Card><T size={13} color={C.muted}>Total</T><T size={34} bold><Num value={sum(list)} size={34} bold /> birr</T></Card>}
           {list.length === 0 && <T color={C.muted}>No sales in this period.</T>}
         </View>
@@ -65,7 +71,7 @@ export default function History({ nav }: { nav: Nav }) {
               <Row style={{ justifyContent: 'space-between', paddingVertical: 8 }}>
                 <View style={{ flex: 1 }}>
                   <T>{describe(s.lines)}</T>
-                  <T size={12} color={s.cancelledAt ? C.red : C.muted}>{timeText(s.at)} · {howPaid(s)}</T>
+                  <T size={12} color={s.cancelledAt ? C.red : C.muted}>{timeText(s.at)} · {howPaid(s)}{branchOf.get(s.id) ? ` · ${branchOf.get(s.id)}` : ''}</T>
                 </View>
                 <T bold style={s.cancelledAt ? { textDecorationLine: 'line-through' } : undefined}>{money(s.agreed)} ›</T>
               </Row>
