@@ -1,3 +1,4 @@
+import { usePull } from '../Pull';
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, View } from 'react-native';
 import { adjustStock, get, getMeta, items, newId, put, settings, stockByBranch, stockMove, useData, all } from '../db';
@@ -6,7 +7,7 @@ import { Item, Kind, askPrice, dateText, timeText } from '../logic';
 import { Nav } from '../nav';
 import Photo from '../photo';
 import { sync } from '../sync';
-import { Btn, C, Card, Field, Row, SearchBox, T, confirm, money, notify, num } from '../ui';
+import { Fab, Btn, C, Card, Field, Row, SearchBox, T, confirm, money, notify, num } from '../ui';
 
 const TITLE: Record<Kind, string> = { flower: 'Flowers', pot: 'Pots', supply: 'Supplies', extra: 'Shower prices', shower: 'Shower', asset: 'Shop assets' };
 
@@ -18,9 +19,9 @@ export function List({ nav, kind }: { nav: Nav; kind: Kind }) {
   const stocked = (i: Item) => i.kind !== 'asset' && i.kind !== 'shower' && i.kind !== 'extra';
   const list = items().filter((i) => (i.kind === kind || (kind === 'extra' && i.kind === 'shower')) && i.name.toLowerCase().includes(q.trim().toLowerCase()) && (show === 'all' || (stocked(i) && (show === 'out' ? i.qty <= 0 : i.qty > 0 && i.qty <= lowAt)))).sort((a, b) => (a.kind === 'shower' ? -1 : b.kind === 'shower' ? 1 : a.name.localeCompare(b.name)));
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
+    <View style={{ flex: 1 }}>
+    <ScrollView refreshControl={usePull()} contentContainerStyle={{ padding: 20, paddingBottom: 100, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>{TITLE[kind]}</T><Btn label="Back" onPress={nav.back} /></Row>
-      <Btn kind="main" label="+ Add" onPress={() => nav.go({ name: 'item', kind })} />
       {items().filter((i) => i.kind === kind).length > 5 && <SearchBox value={q} onChange={setQ} />}
       {(kind === 'flower' || kind === 'pot' || kind === 'supply') && (
         <Row>{(['all', 'low', 'out'] as const).map((k) => <Btn key={k} kind={show === k ? 'on' : 'plain'} label={k === 'all' ? 'All' : k === 'low' ? 'Low' : 'Out'} onPress={() => setShow(k)} style={{ paddingHorizontal: 18 }} />)}</Row>
@@ -40,6 +41,8 @@ export function List({ nav, kind }: { nav: Nav; kind: Kind }) {
       ))}
       {kind === 'asset' && <Btn label="Count assets" onPress={() => nav.go({ name: 'count', tab: 'asset' })} />}
     </ScrollView>
+    <Fab label={`Add ${kind}`} onPress={() => nav.go({ name: 'item', kind })} />
+    </View>
   );
 }
 

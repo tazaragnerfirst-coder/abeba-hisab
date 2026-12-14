@@ -1,3 +1,4 @@
+import { usePull } from '../Pull';
 import SyncStrip from '../SyncStrip';
 import ClockWarning from '../ClockWarning';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -26,7 +27,7 @@ export default function OwnerHome({ nav }: { nav: Nav }) {
   ];
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
+    <ScrollView refreshControl={usePull()} contentContainerStyle={{ padding: 20, gap: 14 }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <View><T size={14} color={C.muted}>{dateText(now)}</T><T size={26} bold>Today</T></View>
         <NoteButton onPress={() => nav.go({ name: 'notes' })} />

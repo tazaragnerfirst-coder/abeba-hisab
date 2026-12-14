@@ -205,3 +205,10 @@ export const s = StyleSheet.create({
   on: { backgroundColor: C.ink, borderColor: C.ink },
   input: { height: 52, borderWidth: 1, borderColor: C.line, borderRadius: 18, backgroundColor: C.card, paddingHorizontal: 16, fontSize: 17, color: C.ink, fontFamily: F.regular },
 });
+
+/** Round "+" that floats at the bottom right of a page. */
+export const Fab = ({ label, onPress }: { label: string; onPress: () => void }) => (
+  <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ position: 'absolute', right: 20, bottom: 24, width: 60, height: 60, borderRadius: 30, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center', elevation: 6 }}>
+    <Icon name="plus" size={30} color="#FFFFFF" />
+  </Pressable>
+);

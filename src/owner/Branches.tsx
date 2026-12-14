@@ -1,3 +1,4 @@
+import { usePull } from '../Pull';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { approve, membersCached, refreshAll, reject, removeMember } from '../account';
@@ -18,7 +19,7 @@ export default function Branches({ nav }: { nav: Nav }) {
   const act = async (id: string, job: () => Promise<void>) => { setBusy(id); try { await job(); await refreshAll(); } catch (e) { notify(e instanceof Error ? e.message : String(e)); } setBusy(''); };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
+    <ScrollView refreshControl={usePull()} contentContainerStyle={{ padding: 20, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Branches</T><Btn label="Back" onPress={nav.back} /></Row>
       <Card style={{ gap: 4 }}><T size={13} color={C.muted}>Shop code (give it to a new worker)</T><T size={30} bold style={{ letterSpacing: 4 }}>{getMeta('shop') ?? ''}</T></Card>
       {pending.map((m) => (

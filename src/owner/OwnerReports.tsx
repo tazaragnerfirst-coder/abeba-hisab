@@ -1,3 +1,4 @@
+import { usePull } from '../Pull';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { all, useData } from '../db';
@@ -16,7 +17,7 @@ export default function OwnerReports({ nav }: { nav: Nav }) {
   const most = s.top[0]?.[1] ?? 1;
 
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
+    <ScrollView refreshControl={usePull()} contentContainerStyle={{ padding: 20, gap: 14 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Reports</T><Btn label="Back" onPress={nav.back} /></Row>
       <Tabs options={[['today', 'Today'], ['week', '7 days'], ['month', month]] as const} value={period} onChange={setPeriod} />
       <Paper>

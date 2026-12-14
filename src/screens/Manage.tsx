@@ -1,6 +1,6 @@
 import * as Updates from 'expo-updates';
-import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ReactNode, useState } from 'react';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import app from '../../app.json';
 import { getMeta, items, pendingCount, put, setMeta, settings, useData } from '../db';
 import { dateText, timeText } from '../logic';
@@ -9,7 +9,8 @@ import { handover, share, sms } from '../report';
 import { signOut } from '../account';
 import { cloudReady, pull, signedIn, sync } from '../sync';
 import { updateNow } from '../update';
-import { Btn, C, Card, Field, Row, T, confirm, num } from '../ui';
+import { usePull } from '../Pull';
+import { Btn, C, Card, F, Row, T, confirm, num } from '../ui';
 
 export function savedText() {
   const at = Number(getMeta('syncedAt'));
@@ -19,6 +20,8 @@ export function savedText() {
   if (getMeta('syncError')) return `Not saved online yet (${getMeta('syncError')})`;
   return at ? `Last saved online: ${dateText(at)}, ${timeText(at)}` : 'Not saved online yet';
 }
+
+const savedState = (): ['ok' | 'warn', string] => { const t = savedText(); return [t.startsWith('Last saved') ? 'ok' : 'warn', t]; };
 
 export default function Manage({ nav, owner }: { nav: Nav; owner?: boolean }) {
   useData();
@@ -35,7 +38,7 @@ export default function Manage({ nav, owner }: { nav: Nav; owner?: boolean }) {
   // the owner has Settings as its own tab; counting, damage and asset checks belong to the branch workers; shower prices are set per branch
   const links = owner ? rows.filter(([t]) => !['Settings', 'Shower prices', 'Stock count', 'Damaged', 'Shop assets'].includes(t)) : rows;
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
+    <ScrollView refreshControl={usePull()} contentContainerStyle={{ padding: 20, gap: 14 }}>
       <T size={26} bold>{owner ? 'Items' : 'Manage'}</T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {links.map(([title, sub, to]) => {
@@ -69,24 +72,59 @@ export function Settings({ nav }: { nav: Nav }) {
     setMessage('Please wait...');
     try { await job(); setMessage(getMeta('syncError') || ok); } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
+  const changed = num(markup) !== current.markup || num(lowAt) !== current.lowAt;
+  const owner = getMeta('role') === 'owner';
+  const online = cloudReady && signedIn();
+  const [state, text] = savedState();
+  const phone = getMeta('phone') ? `+251 ${getMeta('phone')}` : 'Not signed in';
+  const Line = ({ title, sub, right, onPress, red, last }: { title: string; sub?: string; right?: ReactNode; onPress?: () => void; red?: boolean; last?: boolean }) => (
+    <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderBottomWidth: last ? 0 : 1, borderBottomColor: C.line }}>
+      <View style={{ flex: 1 }}>
+        <T bold color={red ? C.red : C.ink}>{title}</T>
+        {!!sub && <T size={13} color={C.muted}>{sub}</T>}
+      </View>
+      {right}
+    </Pressable>
+  );
+  const Group = ({ title, children }: { title: string; children: ReactNode }) => (
+    <View style={{ gap: 6 }}>
+      <T size={12} bold color={C.muted} style={{ marginLeft: 6, letterSpacing: 0.8 }}>{title.toUpperCase()}</T>
+      <Card style={{ padding: 0, overflow: 'hidden' }}>{children}</Card>
+    </View>
+  );
+  const NumBox = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
+    <TextInput accessibilityLabel="Number" keyboardType="number-pad" value={value} onChangeText={onChange} style={{ minWidth: 64, textAlign: 'center', backgroundColor: C.soft, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, paddingVertical: 8, paddingHorizontal: 12, fontSize: 18, color: C.ink, fontFamily: F.bold }} />
+  );
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
+    <ScrollView refreshControl={usePull()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 16 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Settings</T><Btn label="Back" onPress={nav.back} /></Row>
-      <Row><Field label="Asking price: add %" keyboardType="number-pad" value={markup} onChangeText={setMarkup} /><Field label="Warn when left" keyboardType="number-pad" value={lowAt} onChangeText={setLowAt} /></Row>
-      <Btn kind="main" label="Save" onPress={() => { put('settings', { id: 'main', markup: num(markup), lowAt: num(lowAt) }); sync(); nav.back(); }} />
-      <T size={18} bold style={{ marginTop: 12 }}>Online backup</T>
-      <T color={C.muted}>{savedText()}</T>
-      {cloudReady && signedIn() && <View style={{ gap: 10 }}><Btn label="Save online now" onPress={() => run(sync, 'Saved')} /><Btn label="Get the latest from the shop" onPress={() => run(pull, 'Done')} /></View>}
-      <T size={18} bold style={{ marginTop: 12 }}>Account</T>
-      <T color={C.muted}>{`+251 ${getMeta('phone') ?? ''} · ${getMeta('role') === 'owner' ? 'Owner' : `Branch: ${getMeta('branchName') || '-'}`}`}</T>
-      {getMeta('role') === 'owner' && <T color={C.muted}>Shop code: {getMeta('shop')}</T>}
-      {getMeta('role') !== 'owner' && !(signedIn() && getMeta('status') === 'approved') && <Btn kind="on" label="Connect to the shop" onPress={() => setMeta('skipAuth', '')} />}
-      <Btn label="Sign out" onPress={() => confirm(pendingCount() > 0 ? `${pendingCount()} changes are not saved online yet. Tap "Save online now" first. Sign out anyway?` : 'Sign out? Data on this phone stays.', signOut)} />
-      {!!message && <T>{message}</T>}
-      <T size={18} bold style={{ marginTop: 12 }}>App version</T>
-      <T color={C.muted}>{Updates.createdAt ? `Current version from ${dateText(Updates.createdAt.getTime())}, ${timeText(Updates.createdAt.getTime())}` : `Version ${app.expo.version}`}</T>
-      <Btn kind={isUpdatePending ? 'on' : 'plain'} label={isUpdatePending ? 'Update ready: restart now' : 'Check for update'} onPress={() => { setNote('Checking...'); updateNow(isUpdatePending).then(setNote, (e) => setNote(e instanceof Error ? `Could not update: ${e.message}` : 'Could not update')); }} />
-      {!!note && <T>{note}</T>}
+      <Group title="Account">
+        <Line title={getMeta('name') || (owner ? 'Owner' : 'Worker')} sub={`${phone} · ${owner ? 'Owner' : getMeta('branchName') || 'No branch'}`} right={!owner && signedIn() ? <Pill ok={getMeta('status') === 'approved'} text={getMeta('status') === 'approved' ? 'Approved' : 'Waiting'} /> : undefined} last={!owner && !(signedIn() && getMeta('status') === 'approved') ? false : !owner} />
+        {owner && <Line title="Shop code" sub={getMeta('shop') ?? ''} last />}
+        {!owner && !(signedIn() && getMeta('status') === 'approved') && <Line title="Connect to the shop" onPress={() => setMeta('skipAuth', '')} right={<T color={C.muted}>›</T>} last />}
+      </Group>
+      <Group title="Prices">
+        <Line title="Asking price: add" sub="On top of the item price" right={<NumBox value={markup} onChange={setMarkup} />} />
+        <Line title="Warn when left" sub="Low stock mark appears at this number" right={<NumBox value={lowAt} onChange={setLowAt} />} last />
+      </Group>
+      {changed && <Btn kind="main" label="Save changes" onPress={() => { put('settings', { id: 'main', markup: num(markup), lowAt: num(lowAt) }); sync(); nav.back(); }} />}
+      <Group title="Online backup">
+        <Line title={text} sub={message || undefined} right={<View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: state === 'ok' ? '#1E7A4C' : C.orange }} />} last={!online} />
+        {online && <Line title="Save online now" onPress={() => run(sync, 'Saved')} right={<T color={C.muted}>›</T>} />}
+        {online && <Line title="Get the latest from the shop" onPress={() => run(pull, 'Done')} right={<T color={C.muted}>›</T>} last />}
+      </Group>
+      <Group title="App">
+        <Line title="Version" sub={note || (Updates.createdAt ? `From ${dateText(Updates.createdAt.getTime())}, ${timeText(Updates.createdAt.getTime())}` : `Version ${app.expo.version}`)}
+          right={<T bold color={isUpdatePending ? C.orangeText : C.muted}>{isUpdatePending ? 'Restart now' : 'Check ›'}</T>}
+          onPress={() => { setNote('Checking...'); updateNow(isUpdatePending).then(setNote, (e) => setNote(e instanceof Error ? `Could not update: ${e.message}` : 'Could not update')); }} />
+        {signedIn() && <Line title="Sign out" red last onPress={() => confirm(pendingCount() > 0 ? `${pendingCount()} changes are not saved online yet. Tap "Save online now" first. Sign out anyway?` : 'Sign out? Data on this phone stays.', signOut)} />}
+      </Group>
     </ScrollView>
   );
 }
+
+const Pill = ({ ok, text }: { ok: boolean; text: string }) => (
+  <View style={{ backgroundColor: ok ? '#E3F4EA' : '#FDEBD3', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4 }}>
+    <T size={12} bold color={ok ? '#1E7A4C' : '#7A4300'}>{text}</T>
+  </View>
+);

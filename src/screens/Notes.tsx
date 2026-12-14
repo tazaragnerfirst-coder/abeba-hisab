@@ -1,3 +1,4 @@
+import { usePull } from '../Pull';
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { all, get, newId, put, useData } from '../db';
@@ -6,15 +7,15 @@ import { Nav } from '../nav';
 import Photo from '../photo';
 import { share } from '../report';
 import { sync } from '../sync';
-import { Btn, C, Card, F, Row, T, confirm, notify } from '../ui';
+import { Btn, C, Fab, Card, F, Row, T, confirm, notify } from '../ui';
 
 export function Notes({ nav }: { nav: Nav }) {
   useData();
   const list = all('notes').filter((n) => !n.deleted).sort((a, b) => b.at - a.at);
   return (
-    <ScrollView contentContainerStyle={{ padding: 20, gap: 12 }}>
+    <View style={{ flex: 1 }}>
+    <ScrollView refreshControl={usePull()} contentContainerStyle={{ padding: 20, paddingBottom: 100, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Notes</T><Btn label="Back" onPress={nav.back} /></Row>
-      <Btn kind="main" label="+ New note" onPress={() => nav.go({ name: 'note' })} />
       {list.map((n) => (
         <Pressable key={n.id} accessibilityRole="button" onPress={() => nav.go({ name: 'note', id: n.id })}>
           <Card style={{ flexDirection: 'row', gap: 12, padding: 14 }}>
@@ -27,6 +28,8 @@ export function Notes({ nav }: { nav: Nav }) {
         </Pressable>
       ))}
     </ScrollView>
+    <Fab label="New note" onPress={() => nav.go({ name: 'note' })} />
+    </View>
   );
 }
 

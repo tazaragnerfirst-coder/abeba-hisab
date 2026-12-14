@@ -1,3 +1,4 @@
+import { usePull } from '../Pull';
 import SyncStrip from '../SyncStrip';
 import ClockWarning from '../ClockWarning';
 import { useState } from 'react';
@@ -34,7 +35,7 @@ export default function Today({ nav }: { nav: Nav }) {
   ] as const;
 
   return (
-    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 14 }}>
+    <ScrollView refreshControl={usePull()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 14 }}>
       <Row style={{ justifyContent: 'space-between' }}>
         <View><T size={14} color={C.muted}>{dateText(now)}</T><T size={26} bold>Today</T></View>
         <Row><Calculator /><NoteButton onPress={() => nav.go({ name: 'notes' })} /></Row>
