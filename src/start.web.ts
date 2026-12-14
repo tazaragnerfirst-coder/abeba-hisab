@@ -1,5 +1,5 @@
 import { registerRootComponent } from 'expo';
-import { openDatabaseAsync } from 'expo-sqlite';
+import { openDatabaseAsync } from './web-sqlite';
 
 // If the page cannot start, say why on the page instead of leaving it white.
 const show = (why: string) => {

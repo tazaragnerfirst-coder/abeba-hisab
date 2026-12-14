@@ -2,7 +2,6 @@
 // Data is kept in "spaces": 'cat' = the shop's shared catalog and settings, 'own' = this phone's branch,
 // and (owner app only) one space per branch id. Prices are shared; stock, sales and the rest belong to a branch.
 import * as SQLite from 'expo-sqlite';
-import { Platform } from 'react-native';
 import { useSyncExternalStore } from 'react';
 import { Item, Line, Move, Note, Sale, Settings, dayKey } from './logic';
 
@@ -13,16 +12,7 @@ export type Coll = keyof Colls;
 
 const db = SQLite.openDatabaseSync('abeba.db');
 
-/** Like getAllSync, but on the web (where one call may return only about 1 MB) the rows come a few at a time. Photos live inside the records. */
-function many<T>(sql: string, ...params: (string | number | null)[]): T[] {
-  if (Platform.OS !== 'web') return db.getAllSync<T>(sql, ...params);
-  const out: T[] = [];
-  for (let at = 0; ; at += 6) {
-    const part = db.getAllSync<T>(`${sql} ORDER BY space, coll, id LIMIT 6 OFFSET ${at}`, ...params);
-    out.push(...part);
-    if (part.length < 6) return out;
-  }
-}
+const many = <T>(sql: string, ...params: (string | number | null)[]): T[] => db.getAllSync<T>(sql, ...params);
 db.execSync(`PRAGMA journal_mode = WAL;
 CREATE TABLE IF NOT EXISTS docs (space TEXT NOT NULL DEFAULT 'own', coll TEXT, id TEXT, json TEXT, updatedAt INTEGER, dirty INTEGER, PRIMARY KEY (space, coll, id));
 CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);`);
