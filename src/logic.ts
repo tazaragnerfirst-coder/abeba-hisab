@@ -137,4 +137,5 @@ export function lastDays(sales: Sale[], n: number, now = Date.now()) {
 }
 
 /** Percent change from yesterday to today, or null when yesterday had nothing. */
-export const change = (today: number, yesterday: number) => (yesterday > 0 ? Math.round(((today - yesterday) / yesterday) * 100) : null);
+// Only when both days had sales; comparing with nothing says nothing.
+export const change = (today: number, yesterday: number) => (today > 0 && yesterday > 0 ? Math.round(((today - yesterday) / yesterday) * 100) : null);

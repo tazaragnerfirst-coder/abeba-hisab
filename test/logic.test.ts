@@ -63,6 +63,7 @@ test('owner figures', () => {
   assert.equal(lastDays(list, 7, now)[6].total, 600);
   assert.equal(change(600, 300), 100);
   assert.equal(change(600, 0), null);
+  assert.equal(change(0, 300), null);
 });
 
 import { authMessage, branchFor, branchesOf, cleanCode, emailFor, makeCode, phoneDigits, phoneShow, validPin, type Member } from '../src/account-logic.ts';
