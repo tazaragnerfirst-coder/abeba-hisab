@@ -76,7 +76,7 @@ export function Settings({ nav }: { nav: Nav }) {
   const owner = getMeta('role') === 'owner';
   const online = cloudReady && signedIn();
   const [state, text] = savedState();
-  const phone = getMeta('phone') ? `+251 ${getMeta('phone')}` : 'Not signed in';
+  const phone = getMeta('phone') ? `+251 ${getMeta('phone')}` : signedIn() ? (owner ? '' : 'Shop ' + getMeta('shop')) : 'Not signed in';
   const Line = ({ title, sub, right, onPress, red, last }: { title: string; sub?: string; right?: ReactNode; onPress?: () => void; red?: boolean; last?: boolean }) => (
     <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderBottomWidth: last ? 0 : 1, borderBottomColor: C.line }}>
       <View style={{ flex: 1 }}>
@@ -99,7 +99,7 @@ export function Settings({ nav }: { nav: Nav }) {
     <ScrollView refreshControl={usePull()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 16 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Settings</T><Btn label="Back" onPress={nav.back} /></Row>
       <Group title="Account">
-        <Line title={getMeta('name') || (owner ? 'Owner' : 'Worker')} sub={`${phone} · ${owner ? 'Owner' : getMeta('branchName') || 'No branch'}`} right={!owner && signedIn() ? <Pill ok={getMeta('status') === 'approved'} text={getMeta('status') === 'approved' ? 'Approved' : 'Waiting'} /> : undefined} last={!owner && !(signedIn() && getMeta('status') === 'approved') ? false : !owner} />
+        <Line title={getMeta('name') || (owner ? 'Owner' : 'Worker')} sub={`${phone ? phone + ' · ' : ''}${owner ? 'Owner' : getMeta('branchName') || 'No branch'}`} right={!owner && signedIn() ? <Pill ok={getMeta('status') === 'approved'} text={getMeta('status') === 'approved' ? 'Approved' : 'Waiting'} /> : undefined} last={!owner && !(signedIn() && getMeta('status') === 'approved') ? false : !owner} />
         {owner && <Line title="Shop code" sub={getMeta('shop') ?? ''} last />}
         {!owner && !(signedIn() && getMeta('status') === 'approved') && <Line title="Connect to the shop" onPress={() => setMeta('skipAuth', '')} right={<T color={C.muted}>›</T>} last />}
       </Group>

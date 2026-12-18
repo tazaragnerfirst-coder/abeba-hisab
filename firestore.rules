@@ -21,9 +21,10 @@ service cloud.firestore {
       match /members/{uid} {
         allow get: if signed() && (request.auth.uid == uid || isOwner());
         allow list: if isOwner();
-        // a worker asks to join: pending only. The owner decides.
-        allow create: if signed() && request.auth.uid == uid && request.resource.data.status == 'pending';
-        allow update, delete: if isOwner();
+        // a worker joins with the shop code alone; a removed worker cannot re-activate themselves
+        allow create: if signed() && request.auth.uid == uid && request.resource.data.status in ['pending', 'approved'];
+        allow update: if isOwner() || (signed() && request.auth.uid == uid && resource.data.status != 'removed' && request.resource.data.status == 'approved');
+        allow delete: if isOwner();
       }
 
       // shared catalog and settings: the owner and approved workers

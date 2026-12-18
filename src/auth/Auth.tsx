@@ -3,7 +3,7 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Keyboard, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
-import { checkStatus, createShop, joinShop, signInPhone, signOut, signUp } from '../account';
+import { checkStatus, createShop, joinNow, signInPhone, signOut, signUp } from '../account';
 import { cleanCode, phoneDigits, phoneShow, validPin } from '../account-logic';
 import { getMeta, setMeta, useData } from '../db';
 import { syncAll } from '../sync';
@@ -135,7 +135,7 @@ function Waiting({ status, branch, onBack, onSkip }: { status: string; branch: s
 
 export default function Auth({ owner, onOwnerReady }: { owner: boolean; onOwnerReady: () => void }) {
   useData();
-  const initial = (): Step => (getMeta('refresh') ? (getMeta('shop') ? (owner ? 'ready' : 'waiting') : owner ? 'ready' : 'join') : 'welcome');
+  const initial = (): Step => (owner ? (getMeta('refresh') ? 'ready' : 'welcome') : getMeta('refresh') && getMeta('shop') && getMeta('status') === 'pending' ? 'waiting' : 'join');
   const [step, setStep] = useState<Step>(initial);
   const [digits, setDigits] = useState('');
   const [name, setName] = useState('');
@@ -211,12 +211,12 @@ export default function Auth({ owner, onOwnerReady }: { owner: boolean; onOwnerR
   );
   if (step === 'join') return (
     <Screen step="join">
-      <Steps at={2} /><Title>Join the shop</Title><Sub>Ask the owner for the shop code.</Sub>
-      <TextInput accessibilityLabel="Shop code" value={code} onChangeText={(t) => setCode(cleanCode(t))} autoCapitalize="characters" autoCorrect={false} maxLength={6} placeholder="AB7K29" placeholderTextColor="#C9C9D0" style={{ borderWidth: 1.5, borderColor: code.length === 6 ? INK : '#E3E3E8', borderRadius: 14, backgroundColor: code.length === 6 ? '#fff' : C.soft, textAlign: 'center', letterSpacing: 8, fontSize: 24, fontFamily: F.bold, paddingVertical: 12, color: C.ink }} />
-      <View style={{ gap: 4 }}><T size={12} bold color={C.muted} style={{ letterSpacing: 0.7, textTransform: 'uppercase' }}>Branch name</T><TextInput accessibilityLabel="Branch name" value={branch} onChangeText={setBranch} placeholder="Bole" placeholderTextColor="#A5A8B3" style={{ borderWidth: 1.5, borderColor: '#E3E3E8', borderRadius: 16, backgroundColor: C.soft, paddingHorizontal: 14, paddingVertical: 12, fontSize: 18, fontFamily: F.regular, color: C.ink }} /></View>
+      <Title>Join your shop</Title><Sub>Ask the owner for the shop code. No account is needed.</Sub>
+      <TextInput accessibilityLabel="Shop code" value={code} onChangeText={(t) => setCode(cleanCode(t))} autoCapitalize="characters" autoCorrect={false} maxLength={6} placeholder="AB7K29" placeholderTextColor="#C9C9D0" style={{ borderWidth: 1.5, borderColor: C.line, borderRadius: 18, backgroundColor: C.soft, paddingVertical: 14, textAlign: 'center', fontSize: 28, letterSpacing: 6, fontFamily: F.bold, color: C.ink }} />
+      <View style={{ gap: 4 }}><T size={12} bold color={C.muted} style={{ letterSpacing: 0.7, textTransform: 'uppercase' }}>Your name</T><TextInput accessibilityLabel="Your name" value={name} onChangeText={setName} placeholder="Name" placeholderTextColor="#B8B8C0" style={{ borderWidth: 1.5, borderColor: C.line, borderRadius: 16, backgroundColor: C.soft, paddingVertical: 12, paddingHorizontal: 14, fontSize: 17, color: C.ink, fontFamily: F.regular }} /></View>
+      <View style={{ gap: 4 }}><T size={12} bold color={C.muted} style={{ letterSpacing: 0.7, textTransform: 'uppercase' }}>Branch name</T><TextInput accessibilityLabel="Branch name" value={branch} onChangeText={setBranch} placeholder="Bole" placeholderTextColor="#B8B8C0" style={{ borderWidth: 1.5, borderColor: C.line, borderRadius: 16, backgroundColor: C.soft, paddingVertical: 12, paddingHorizontal: 14, fontSize: 17, color: C.ink, fontFamily: F.regular }} /></View>
       <Err text={busy ? 'Please wait...' : error} />
-      <Cta orange label="Send request" disabled={busy || code.length < 6 || !branch.trim()} onPress={() => run(async () => { await joinShop(code, branch, name || getMeta('name') || ''); setStep('waiting'); })} />
-      <Link lead="Need to sell now?" label="Use the app first" onPress={() => setMeta('skipAuth', '1')} />
+      <Cta orange label="Start" disabled={busy || code.length < 6 || !branch.trim() || !name.trim()} onPress={() => run(async () => { Keyboard.dismiss(); await joinNow(code, branch, name); })} />
     </Screen>
   );
   if (step === 'ready') return (

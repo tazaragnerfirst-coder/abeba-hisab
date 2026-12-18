@@ -77,7 +77,10 @@ export async function refreshMembers() {
     const r = await call(`${root()}/shops/${getMeta('shop')}/members?pageSize=300`, { headers: await authed() });
     const members: Member[] = (r.documents ?? []).map(toMember);
     setMeta('members', JSON.stringify(members));
-    setMeta('branches', JSON.stringify(branchesOf(members).map((b) => ({ id: b.id, name: b.name }))));
+    const list = branchesOf(members).map((b) => ({ id: b.id, name: b.name }));
+    setMeta('branches', JSON.stringify(list));
+    // workers read this list to find the id of the branch whose name they type
+    await call(`${root()}/shops/${getMeta('shop')}?updateMask.fieldPaths=branches`, { method: 'PATCH', headers: await authed(), body: JSON.stringify({ fields: { branches: str(JSON.stringify(list)) } }) }).catch(() => {});
   } catch { /* no internet: keep the last list */ }
 }
 
@@ -105,6 +108,33 @@ export async function joinShop(codeInput: string, branchName: string, name: stri
     setMeta('status', 'pending');
   } catch (e) { fail(e); }
 }
+
+/** A worker joins with the shop code, a name and a branch name: no account, no waiting. The phone gets an anonymous sign-in. */
+export async function joinNow(codeInput: string, branchName: string, name: string) {
+  const code = cleanCode(codeInput);
+  try {
+    if (!getMeta('refresh')) {
+      const r = await call(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${key()}`, { method: 'POST', headers: json, body: JSON.stringify({ returnSecureToken: true }) });
+      setMeta('uid', r.localId); setMeta('refresh', r.refreshToken); setMeta('phone', '');
+    }
+    const h = await authed();
+    const shop = await call(`${root()}/shops/${code}`, { headers: h });
+    if (!shop) throw new Error('NOT_FOUND');
+    let known: { id: string; name: string }[] = [];
+    try { known = JSON.parse(field(shop, 'branches') || '[]'); } catch { /* none yet */ }
+    const wanted = branchName.trim();
+    const branch = known.find((b) => norm(b.name) === norm(wanted))?.id ?? `b${norm(wanted).split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36)}`;
+    await call(`${root()}/shops/${code}/members/${getMeta('uid')}`, {
+      method: 'PATCH', headers: h,
+      body: JSON.stringify({ fields: { status: str('approved'), branch: str(branch), branchName: str(wanted), name: str(name.trim()), phone: str('') } }),
+    });
+    await saveAccount(code, 'worker', name.trim());
+    setMeta('status', 'approved'); setMeta('branch', branch); setMeta('branchName', wanted);
+    claimData(`${code}:${branch}`, true);
+    syncAll();
+  } catch (e) { fail(e); }
+}
+const norm = (n: string) => n.toLowerCase().replace(/\s+/g, ' ').trim();
 
 /** The worker asks whether the owner has decided. When approved for the first time, everything already on this phone goes up to the branch. */
 export async function checkStatus() {
