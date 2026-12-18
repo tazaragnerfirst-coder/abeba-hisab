@@ -114,15 +114,25 @@ async function ensureAnon() {
   setMeta('uid', r.localId); setMeta('refresh', r.refreshToken); setMeta('phone', '');
 }
 
-/** Owner: connect this phone to the shop with its code, or start a new shop when the code is new. */
+/** Owner: connect to the shop with its code; with no code a new shop is made. A second owner phone types the same code. */
 export async function connectOwner(codeInput: string, name: string) {
-  const code = cleanCode(codeInput);
+  let code = cleanCode(codeInput);
   try {
     await ensureAnon();
     const h = await authed();
-    const res = await fetch(`${root()}/shops/${code}`, { headers: h });
-    if (res.status === 404) await call(`${root()}/shops?documentId=${code}`, { method: 'POST', headers: h, body: JSON.stringify({ fields: { name: str(name.trim()) } }) });
-    else if (!res.ok) throw new Error((await res.json())?.error?.message ?? `HTTP ${res.status}`);
+    // no code typed: this is the first owner phone, so a new shop is made with a new code
+    for (let i = 0; i < 5; i++) {
+      const fresh = code.length < 6;
+      if (fresh) code = makeCode();
+      const res = await fetch(`${root()}/shops/${code}`, { headers: h });
+      if (res.status === 404) {
+        if (!fresh && code.length === 6) throw new Error('NOT_FOUND');
+        await call(`${root()}/shops?documentId=${code}`, { method: 'POST', headers: h, body: JSON.stringify({ fields: { name: str(name.trim()) } }) });
+        break;
+      }
+      if (!res.ok) throw new Error((await res.json())?.error?.message ?? `HTTP ${res.status}`);
+      if (!fresh) break;
+    }
     setMeta('shop', code); setMeta('role', 'owner'); setMeta('name', name.trim());
     claimData(`${code}:owner`, false);
     await refreshAll();

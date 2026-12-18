@@ -8,7 +8,7 @@ import { dateText, timeText } from '../logic';
 import { Nav, Route } from '../nav';
 import { handover, share, sms } from '../report';
 import { connectOwner, connectWorker, signOut } from '../account';
-import { cleanCode, makeCode } from '../account-logic';
+import { cleanCode } from '../account-logic';
 import { cloudReady, pull, signedIn, sync } from '../sync';
 import { updateNow } from '../update';
 import { usePull } from '../Pull';
@@ -100,14 +100,14 @@ export function Settings({ nav }: { nav: Nav }) {
   const NumBox = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
     <TextInput accessibilityLabel="Number" keyboardType="number-pad" value={value} onChangeText={onChange} style={{ minWidth: 64, textAlign: 'center', backgroundColor: C.soft, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, paddingVertical: 8, paddingHorizontal: 12, fontSize: 18, color: C.ink, fontFamily: F.bold }} />
   );
-  const field = (label: string, v: string, set: (t: string) => void, extra?: object) => (
+  const field = (label: string, v: string, set: (t: string) => void, extra?: object, hint?: string) => (
     <View style={{ paddingVertical: 10, paddingHorizontal: 16, gap: 4, borderBottomWidth: 1, borderBottomColor: C.line }}>
       <T size={12} bold color={C.muted}>{label.toUpperCase()}</T>
-      <TextInput accessibilityLabel={label} value={v} onChangeText={set} placeholderTextColor="#B8B8C0" style={{ fontSize: 17, color: C.ink, fontFamily: F.regular, paddingVertical: 4, ...extra }} />
+      <TextInput accessibilityLabel={label} value={v} onChangeText={set} placeholder={hint} placeholderTextColor="#B8B8C0" style={{ fontSize: 17, color: C.ink, fontFamily: F.regular, paddingVertical: 4, ...extra }} />
     </View>
   );
   const connect = () => run(async () => { if (owner) await connectOwner(code, who || 'Owner'); else await connectWorker(code, place, who); redraw((n) => n + 1); }, 'Connected');
-  const ready = code.length === 6 && (owner || (!!place.trim() && !!who.trim()));
+  const ready = owner ? code.length === 0 || code.length === 6 : code.length === 6 && !!place.trim() && !!who.trim();
   return (
     <ScrollView refreshControl={usePull()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 16 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Settings</T><Btn label="Back" onPress={nav.back} /></Row>
@@ -117,11 +117,10 @@ export function Settings({ nav }: { nav: Nav }) {
           <Line title="Shop code" sub={getMeta('shop') ?? ''} />
           <Line title="Disconnect from shop" red last onPress={() => confirm(pendingCount() > 0 ? `${pendingCount()} changes are not saved online yet. Tap "Save online now" first. Disconnect anyway?` : 'Disconnect? Data on this phone stays.', () => { signOut(); redraw((n) => n + 1); })} />
         </>) : (<>
-          {field('Shop code', code, (t) => setCode(cleanCode(t)), { letterSpacing: 4, fontFamily: F.bold })}
+          {field(owner ? 'Shop code (leave empty for a new shop)' : 'Shop code', code, (t) => setCode(cleanCode(t)), { letterSpacing: 4, fontFamily: F.bold }, owner ? 'Empty = new shop' : 'AB7K29')}
           {field(owner ? 'Your name (optional)' : 'Your name', who, setWho)}
           {!owner && field('Branch name', place, setPlace)}
-          {owner && <Line title="Make a new shop code" sub="Only the first time. Write it down for your workers." onPress={() => setCode(makeCode())} right={<T color={C.muted}>›</T>} />}
-          <Line title="Connect" sub={message || (ready ? undefined : 'Without a connection, everything is kept on this phone only')} onPress={ready ? connect : undefined} right={<T bold color={ready ? C.orangeText : C.muted}>›</T>} last />
+          <Line title="Connect" sub={message || (owner && !code ? 'First owner phone: makes your shop and its code. Second owner: type the same code.' : ready ? undefined : 'Without a connection, everything is kept on this phone only')} onPress={ready ? connect : undefined} right={<T bold color={ready ? C.orangeText : C.muted}>›</T>} last />
         </>)}
       </Group>
       <Group title="Prices">
