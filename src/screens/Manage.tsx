@@ -2,6 +2,7 @@ import * as Updates from 'expo-updates';
 import { ReactNode, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import app from '../../app.json';
+import { OWNER } from '../variant';
 import { getMeta, items, pendingCount, put, setMeta, settings, useData } from '../db';
 import { dateText, timeText } from '../logic';
 import { Nav, Route } from '../nav';
@@ -78,7 +79,7 @@ export function Settings({ nav }: { nav: Nav }) {
     try { await job(); setMessage(getMeta('syncError') || ok); } catch (e) { setMessage(e instanceof Error ? e.message : String(e)); }
   };
   const changed = num(markup) !== current.markup || num(lowAt) !== current.lowAt;
-  const owner = getMeta('role') === 'owner';
+  const owner = OWNER;
   const online = cloudReady && signedIn();
   const [state, text] = savedState();
   const Line = ({ title, sub, right, onPress, red, last }: { title: string; sub?: string; right?: ReactNode; onPress?: () => void; red?: boolean; last?: boolean }) => (
