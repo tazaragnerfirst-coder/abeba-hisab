@@ -6,7 +6,8 @@ import { getMeta, items, pendingCount, put, setMeta, settings, useData } from '.
 import { dateText, timeText } from '../logic';
 import { Nav, Route } from '../nav';
 import { handover, share, sms } from '../report';
-import { signOut } from '../account';
+import { connectOwner, connectWorker, signOut } from '../account';
+import { cleanCode, makeCode } from '../account-logic';
 import { cloudReady, pull, signedIn, sync } from '../sync';
 import { updateNow } from '../update';
 import { usePull } from '../Pull';
@@ -67,6 +68,10 @@ export function Settings({ nav }: { nav: Nav }) {
   const [lowAt, setLowAt] = useState(String(current.lowAt));
   const [message, setMessage] = useState('');
   const [note, setNote] = useState('');
+  const [, redraw] = useState(0);
+  const [code, setCode] = useState('');
+  const [who, setWho] = useState('');
+  const [place, setPlace] = useState('');
   const { isUpdatePending } = Updates.useUpdates();
   const run = async (job: () => Promise<void>, ok: string) => {
     setMessage('Please wait...');
@@ -76,7 +81,6 @@ export function Settings({ nav }: { nav: Nav }) {
   const owner = getMeta('role') === 'owner';
   const online = cloudReady && signedIn();
   const [state, text] = savedState();
-  const phone = getMeta('phone') ? `+251 ${getMeta('phone')}` : signedIn() ? (owner ? '' : 'Shop ' + getMeta('shop')) : 'Not signed in';
   const Line = ({ title, sub, right, onPress, red, last }: { title: string; sub?: string; right?: ReactNode; onPress?: () => void; red?: boolean; last?: boolean }) => (
     <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderBottomWidth: last ? 0 : 1, borderBottomColor: C.line }}>
       <View style={{ flex: 1 }}>
@@ -95,13 +99,29 @@ export function Settings({ nav }: { nav: Nav }) {
   const NumBox = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
     <TextInput accessibilityLabel="Number" keyboardType="number-pad" value={value} onChangeText={onChange} style={{ minWidth: 64, textAlign: 'center', backgroundColor: C.soft, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, paddingVertical: 8, paddingHorizontal: 12, fontSize: 18, color: C.ink, fontFamily: F.bold }} />
   );
+  const field = (label: string, v: string, set: (t: string) => void, extra?: object) => (
+    <View style={{ paddingVertical: 10, paddingHorizontal: 16, gap: 4, borderBottomWidth: 1, borderBottomColor: C.line }}>
+      <T size={12} bold color={C.muted}>{label.toUpperCase()}</T>
+      <TextInput accessibilityLabel={label} value={v} onChangeText={set} placeholderTextColor="#B8B8C0" style={{ fontSize: 17, color: C.ink, fontFamily: F.regular, paddingVertical: 4, ...extra }} />
+    </View>
+  );
+  const connect = () => run(async () => { if (owner) await connectOwner(code, who || 'Owner'); else await connectWorker(code, place, who); redraw((n) => n + 1); }, 'Connected');
+  const ready = code.length === 6 && (owner || (!!place.trim() && !!who.trim()));
   return (
     <ScrollView refreshControl={usePull()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 16 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Settings</T><Btn label="Back" onPress={nav.back} /></Row>
-      <Group title="Account">
-        <Line title={getMeta('name') || (owner ? 'Owner' : 'Worker')} sub={`${phone ? phone + ' · ' : ''}${owner ? 'Owner' : getMeta('branchName') || 'No branch'}`} right={!owner && signedIn() ? <Pill ok={getMeta('status') === 'approved'} text={getMeta('status') === 'approved' ? 'Approved' : 'Waiting'} /> : undefined} last={!owner && !(signedIn() && getMeta('status') === 'approved') ? false : !owner} />
-        {owner && <Line title="Shop code" sub={getMeta('shop') ?? ''} last />}
-        {!owner && !(signedIn() && getMeta('status') === 'approved') && <Line title="Connect to the shop" onPress={() => setMeta('skipAuth', '')} right={<T color={C.muted}>›</T>} last />}
+      <Group title="Shop">
+        {signedIn() ? (<>
+          <Line title={getMeta('name') || (owner ? 'Owner' : 'Worker')} sub={owner ? 'Owner' : getMeta('branchName') || 'No branch'} />
+          <Line title="Shop code" sub={getMeta('shop') ?? ''} />
+          <Line title="Disconnect from shop" red last onPress={() => confirm(pendingCount() > 0 ? `${pendingCount()} changes are not saved online yet. Tap "Save online now" first. Disconnect anyway?` : 'Disconnect? Data on this phone stays.', () => { signOut(); redraw((n) => n + 1); })} />
+        </>) : (<>
+          {field('Shop code', code, (t) => setCode(cleanCode(t)), { letterSpacing: 4, fontFamily: F.bold })}
+          {field(owner ? 'Your name (optional)' : 'Your name', who, setWho)}
+          {!owner && field('Branch name', place, setPlace)}
+          {owner && <Line title="Make a new shop code" sub="Only the first time. Write it down for your workers." onPress={() => setCode(makeCode())} right={<T color={C.muted}>›</T>} />}
+          <Line title="Connect" sub={message || (ready ? undefined : 'Without a connection, everything is kept on this phone only')} onPress={ready ? connect : undefined} right={<T bold color={ready ? C.orangeText : C.muted}>›</T>} last />
+        </>)}
       </Group>
       <Group title="Prices">
         <Line title="Asking price: add" sub="On top of the item price" right={<NumBox value={markup} onChange={setMarkup} />} />
@@ -117,7 +137,6 @@ export function Settings({ nav }: { nav: Nav }) {
         <Line title="Version" sub={note || (Updates.createdAt ? `From ${dateText(Updates.createdAt.getTime())}, ${timeText(Updates.createdAt.getTime())}` : `Version ${app.expo.version}`)}
           right={<T bold color={isUpdatePending ? C.orangeText : C.muted}>{isUpdatePending ? 'Restart now' : 'Check ›'}</T>}
           onPress={() => { setNote('Checking...'); updateNow(isUpdatePending).then(setNote, (e) => setNote(e instanceof Error ? `Could not update: ${e.message}` : 'Could not update')); }} />
-        {signedIn() && <Line title="Sign out" red last onPress={() => confirm(pendingCount() > 0 ? `${pendingCount()} changes are not saved online yet. Tap "Save online now" first. Sign out anyway?` : 'Sign out? Data on this phone stays.', signOut)} />}
       </Group>
     </ScrollView>
   );

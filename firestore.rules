@@ -3,40 +3,15 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signed() { return request.auth != null; }
 
-    // which shop an account belongs to (each account reads and writes only its own)
+    // Phones sign in quietly (no account). The shop code is the key: only someone who knows it can reach the shop's data.
+    match /shops/{shop} {
+      allow get, create, update: if signed();
+      match /{path=**} {
+        allow read, write: if signed();
+      }
+    }
     match /accounts/{uid} {
       allow read, write: if signed() && request.auth.uid == uid;
-    }
-
-    match /shops/{shop} {
-      function isOwner() { return signed() && get(/databases/$(database)/documents/shops/$(shop)).data.owner == request.auth.uid; }
-      function member() { return signed() && exists(/databases/$(database)/documents/shops/$(shop)/members/$(request.auth.uid))
-        && get(/databases/$(database)/documents/shops/$(shop)/members/$(request.auth.uid)).data.status == 'approved'; }
-
-      // a worker looks a shop up by its code; nobody can list all shops
-      allow get: if signed();
-      allow create: if signed() && request.resource.data.owner == request.auth.uid;
-      allow update, delete: if isOwner();
-
-      match /members/{uid} {
-        allow get: if signed() && (request.auth.uid == uid || isOwner());
-        allow list: if isOwner();
-        // a worker joins with the shop code alone; a removed worker cannot re-activate themselves
-        allow create: if signed() && request.auth.uid == uid && request.resource.data.status in ['pending', 'approved'];
-        allow update: if isOwner() || (signed() && request.auth.uid == uid && resource.data.status != 'removed' && request.resource.data.status == 'approved');
-        allow delete: if isOwner();
-      }
-
-      // shared catalog and settings: the owner and approved workers
-      match /catalog/{doc} {
-        allow read, write: if isOwner() || member();
-      }
-
-      // one branch's data: the owner, and the approved workers of that branch
-      match /branches/{branch}/docs/{doc} {
-        allow read, write: if isOwner() || (member()
-          && get(/databases/$(database)/documents/shops/$(shop)/members/$(request.auth.uid)).data.branch == branch);
-      }
     }
   }
 }

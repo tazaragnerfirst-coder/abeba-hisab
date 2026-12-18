@@ -7,8 +7,7 @@ import NetInfo from '@react-native-community/netinfo';
 import { StatusBar } from 'expo-status-bar';
 import { Nav, Route } from '../nav';
 import { Slide } from '../slide';
-import { needsAuth, refreshAll } from '../account';
-import Auth from '../auth/Auth';
+import { refreshAll } from '../account';
 import { getMeta, setMeta, useData } from '../db';
 import { fetchUpdate, restartIfReady } from '../update';
 import { C, DialogHost, Icon, T, ToastPill } from '../ui';
@@ -74,7 +73,6 @@ export default function OwnerApp() {
   }, []);
 
   if (!fontsLoaded && !fontError) return null;
-  if (needsAuth(true) || (!opened && !!getMeta('justMade'))) return <SafeAreaProvider><StatusBar style="dark" /><Auth owner onOwnerReady={() => { setMeta('justMade', ''); setOpened(true); }} /></SafeAreaProvider>;
 
   const screen = () => {
     switch (route.name) {

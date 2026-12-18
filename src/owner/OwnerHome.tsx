@@ -7,6 +7,7 @@ import { changeOf, change, dateText, dayKey, dayAt, lastDays, summary } from '..
 import { Nav } from '../nav';
 import { lowStock } from '../report';
 import { approve, membersCached, reject } from '../account';
+import { signedIn } from '../sync';
 import { Btn, C, Card, NoteButton, Num, Row, T, confirm, money } from '../ui';
 
 /** The owner's first screen: today at a glance, the last 7 days, and what needs attention. */
@@ -32,6 +33,13 @@ export default function OwnerHome({ nav }: { nav: Nav }) {
         <View><T size={14} color={C.muted}>{dateText(now)}</T><T size={26} bold>Today</T></View>
         <NoteButton onPress={() => nav.go({ name: 'notes' })} />
       </Row>
+      {!signedIn() && (
+        <Card style={{ gap: 8, borderWidth: 2, borderColor: C.orange, backgroundColor: '#FFF6EC' }}>
+          <T bold>Not connected to your shop</T>
+          <T color={C.muted}>Enter your shop code once to see your branches here.</T>
+          <Btn kind="main" label="Connect" onPress={() => nav.go({ name: 'settings' })} />
+        </Card>
+      )}
       {(() => {
         const waiting = membersCached().filter((m) => m.status === 'pending').length;
         const pending = membersCached().filter((m) => m.status === 'pending');

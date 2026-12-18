@@ -8,8 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Bills, NO_BILLS, addLines, addTo, dropBill, removeOne, restoreBill, setTag } from './src/bills';
 import { getMeta, newId, setMeta, useData } from './src/db';
 import { Cart, Nav, Route } from './src/nav';
-import { needsAuth, refreshAll } from './src/account';
-import Auth from './src/auth/Auth';
+import { refreshAll } from './src/account';
 import { Slide } from './src/slide';
 import { fetchUpdate, restartIfReady } from './src/update';
 import { OWNER } from './src/variant';
@@ -93,7 +92,6 @@ function WorkerApp() {
   }, []);
 
   if (!fontsLoaded && !fontError) return null;
-  if (needsAuth(false)) return <SafeAreaProvider><StatusBar style="dark" /><Auth owner={false} onOwnerReady={() => {}} /></SafeAreaProvider>;
 
   const screen = () => {
     switch (route.name) {
