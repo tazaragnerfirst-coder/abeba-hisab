@@ -4,8 +4,9 @@ import ClockWarning from '../ClockWarning';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import Calculator from '../calculator';
-import { all, floatFor, getMeta, put, useData } from '../db';
-import { addPayment, changeOf, dateText, dayKey, describe, figures, howPaid, owed as owing, summary, timeText, toGive } from '../logic';
+import { all, floatFor, getMeta, givenDays, put, useData } from '../db';
+import DayGive from '../DayGive';
+import { addPayment, cashByDay, changeOf, dateText, dayKey, describe, figures, howPaid, owed as owing, summary, timeText, toGive } from '../logic';
 import { Nav } from '../nav';
 import { Cut, Entry, Paper } from '../receipt';
 import { dayReport, lowStock, share, sms } from '../report';
@@ -88,7 +89,10 @@ export default function Today({ nav }: { nav: Nav }) {
         </Row>
       ))}
 
-      {toGive(sales) > 0 && <T size={14} color={C.muted}>Cash to give the owner: <T bold>{money(toGive(sales))} birr</T> · tick each sale when given</T>}
+      {(cashByDay(sales).has(key) || toGive(sales, givenDays()) > 0) && <Card style={{ paddingVertical: 8 }}>
+        <DayGive day={key} sales={sales} />
+        {toGive(sales, givenDays()) > 0 && <T size={12} color={C.muted}>Not given to the owner so far (all days): {money(toGive(sales, givenDays()))} birr. Tick each day in History.</T>}
+      </Card>}
       {unpaid.length > 0 && <T size={16} bold>Not paid yet</T>}
       {unpaid.map((x) => (
         <Card key={x.id} style={{ gap: 8 }}>

@@ -7,7 +7,7 @@ import { Item, Kind, askPrice, dateText, timeText } from '../logic';
 import { Nav } from '../nav';
 import Photo from '../photo';
 import { sync } from '../sync';
-import { Fab, Btn, C, Card, Field, Row, SearchBox, T, confirm, money, notify, num } from '../ui';
+import { Fab, Btn, C, Card, Field, MoreMenu, Row, SearchBox, T, confirm, money, notify, num } from '../ui';
 
 const TITLE: Record<Kind, string> = { flower: 'Flowers', pot: 'Pots', supply: 'Supplies', extra: 'Shower prices', shower: 'Shower', asset: 'Shop assets' };
 
@@ -95,9 +95,21 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
     nav.back();
   };
 
+  // an item that still has a counted stock is not deleted: the branch workers' counts would disappear with it
+  const deleteMenu = !old || old.id === 'shower' ? [] : [{
+    label: 'Delete item',
+    note: old.qty > 0 ? `${old.qty} are counted in stock. Set the stock to 0 first.` : 'It disappears from every branch.',
+    onPress: () => (old.qty > 0 ? confirm('Cannot delete: stock is still counted. Take it out or set the count to 0 first.', () => {}) : confirm(`Delete ${old.name}? It disappears from every branch.`, () => { put('items', { ...get('items', old.id)!, deleted: true }); sync(); nav.back(); })),
+  }];
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
-      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>{old ? 'Edit' : 'Add'}</T><Btn label="Back" onPress={nav.back} /></Row>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T size={26} bold>{old ? 'Edit' : 'Add'}</T>
+        <Row style={{ gap: 8 }}>
+          <MoreMenu items={deleteMenu} />
+          <Btn label="Back" onPress={nav.back} />
+        </Row>
+      </Row>
       {(kind === 'flower' || kind === 'pot' || kind === 'supply') && <Photo value={photo} onChange={setPhoto} square />}
       <Row><Field label="Name" value={name} onChangeText={setName} /></Row>
       <Row>
@@ -145,7 +157,6 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
         </Pressable>
       ))}
       {!more && events.length > 15 && <Btn label={`Show all (${events.length})`} onPress={() => setMore(true)} />}
-      {old && old.id !== 'shower' && <Btn label="Delete" onPress={() => confirm(`Delete ${old.name}?`, () => { put('items', { ...get('items', old.id)!, deleted: true }); sync(); nav.back(); })} />}
     </ScrollView>
   );
 }

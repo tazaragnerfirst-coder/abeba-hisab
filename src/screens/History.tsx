@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
-import { all, getMeta, spaceInfo, useData } from '../db';
+import { all, getMeta, givenDays, spaceInfo, useData } from '../db';
+import DayGive from '../DayGive';
 import { OWNER } from '../variant';
 import { MONTHS, Sale, dateText, dayKey, describe, ethDate, howPaid, timeText } from '../logic';
 import { Nav } from '../nav';
@@ -27,11 +28,13 @@ export default function History({ nav }: { nav: Nav }) {
   // the owner sees which branch made each sale
   const branchOf = new Map<string, string>();
   if (OWNER) { try { for (const b of JSON.parse(getMeta('branches') ?? '[]') as { id: string; name: string }[]) for (const x of spaceInfo(b.id).sales) branchOf.set(x.id, b.name); } catch { /* none */ } }
+  const given = givenDays();
+  const allSales = all('sales');
   const start = new Date(now);
   start.setHours(0, 0, 0, 0);
   start.setDate(start.getDate() - 6);
 
-  const list = all('sales').filter((s) => (way === 'all' || (s.method ?? 'cash') === way)).filter((s) => {
+  const list = allSales.filter((s) => (way === 'all' || (s.method ?? 'cash') === way)).filter((s) => {
     if (range === 'today') return dayKey(s.at) === dayKey(now);
     if (range === 'week') return s.at >= start.getTime();
     const x = ethDate(s.at);
@@ -79,6 +82,7 @@ export default function History({ nav }: { nav: Nav }) {
           ))}
           <Cut />
           <Entry label="Total" value={money(sum(day))} />
+          {!OWNER && <DayGive day={dayKey(day[0].at)} sales={allSales} given={given} />}
         </Paper>
       )}
     />

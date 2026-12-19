@@ -7,7 +7,7 @@ import { Nav } from '../nav';
 import Photo from '../photo';
 import { share } from '../report';
 import { sync } from '../sync';
-import { Btn, C, Fab, Card, F, Row, T, confirm, notify } from '../ui';
+import { Btn, C, Fab, Card, F, Row, T, confirm, notify, MoreMenu } from '../ui';
 
 export function Notes({ nav }: { nav: Nav }) {
   useData();
@@ -45,13 +45,18 @@ export function NoteEdit({ nav, id }: { nav: Nav; id?: string }) {
   };
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
-      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>{old ? 'Note' : 'New note'}</T><Btn label="Back" onPress={nav.back} /></Row>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <T size={26} bold>{old ? 'Note' : 'New note'}</T>
+        <Row style={{ gap: 8 }}>
+          <MoreMenu items={old ? [{ label: 'Delete note', onPress: () => confirm('Delete this note?', () => { put('notes', { ...old, deleted: true }); sync(); nav.back(); }) }] : []} />
+          <Btn label="Back" onPress={nav.back} />
+        </Row>
+      </Row>
       <TextInput accessibilityLabel="Note" multiline value={text} onChangeText={setText} placeholder="Write here" placeholderTextColor={C.muted}
         style={{ minHeight: 160, textAlignVertical: 'top', backgroundColor: C.card, borderRadius: 24, padding: 18, fontSize: 17, color: C.ink, fontFamily: F.regular }} />
       <Photo value={photo} onChange={setPhoto} width={1100} />
       <Btn kind="main" label="Save" onPress={save} />
       {old && <Btn label="Share text" disabled={!text.trim()} onPress={() => share(`${dateText(old.at)}\n${text}`)} />}
-      {old && <Btn label="Delete" onPress={() => confirm('Delete this note?', () => { put('notes', { ...old, deleted: true }); sync(); nav.back(); })} />}
     </ScrollView>
   );
 }

@@ -7,7 +7,7 @@ import { Item, Line, Move, Note, Sale, Settings, dayKey } from './logic';
 
 type CatDoc = Pick<Item, 'id' | 'kind' | 'name' | 'price' | 'unit' | 'photo' | 'deleted'>;
 type StockDoc = { id: string; qty: number; sold: number; condition?: Item['condition']; since?: number; price?: number };
-type Colls = { items: Item; catalog: CatDoc; stock: StockDoc; sales: Sale; moves: Move; notes: Note; days: { id: string; float: number }; counts: { id: string; at: number; kind: string; rows: { name: string; expected: number; counted: number; condition?: string }[] }; settings: Settings };
+type Colls = { items: Item; catalog: CatDoc; stock: StockDoc; sales: Sale; moves: Move; notes: Note; days: { id: string; float: number }; given: { id: string; at: number; amount: number }; counts: { id: string; at: number; kind: string; rows: { name: string; expected: number; counted: number; condition?: string }[] }; settings: Settings };
 export type Coll = keyof Colls;
 
 const db = SQLite.openDatabaseSync('abeba.db');
@@ -218,7 +218,10 @@ export function resetLocal() {
   emit();
 }
 /** One space's sales and when anything in it last changed (for the owner's branch list). */
-export const spaceInfo = (space: string): { sales: Sale[]; lastAt: number } => ({
+/** Days whose cash was handed to the owner: day key -> amount at the tick. */
+export const givenDays = (docs: { id: string; amount: number }[] = all('given')): Record<string, number> => Object.fromEntries(docs.map((g) => [g.id, g.amount]));
+export const spaceInfo = (space: string): { sales: Sale[]; given: Record<string, number>; lastAt: number } => ({
+  given: givenDays(many<{ json: string }>("SELECT json FROM docs WHERE space = ? AND coll = 'given'", space).map((r) => JSON.parse(r.json))),
   sales: many<{ json: string }>("SELECT json FROM docs WHERE space = ? AND coll = 'sales'", space).map((r) => JSON.parse(r.json)),
   lastAt: db.getFirstSync<{ m: number | null }>('SELECT MAX(updatedAt) AS m FROM docs WHERE space = ?', space)?.m ?? 0,
 });

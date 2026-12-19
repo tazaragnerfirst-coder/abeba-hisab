@@ -25,9 +25,9 @@ export default function OwnerHome({ nav }: { nav: Nav }) {
   const owed = sales.filter((x) => !x.cancelledAt && x.change === 'forgot' && !x.returnedAt);
   let branchList: { id: string; name: string }[] = [];
   try { branchList = JSON.parse(getMeta('branches') ?? '[]'); } catch { /* none yet */ }
-  const branchSales = branchList.map((b) => ({ ...b, sales: spaceInfo(b.id).sales }));
+  const branchSales = branchList.map((b) => { const x = spaceInfo(b.id); return { ...b, sales: x.sales, given: x.given }; });
   const branchOf = (id: string) => branchSales.find((b) => b.sales.some((x) => x.id === id))?.name ?? '';
-  const waitingCash = branchSales.map((b) => ({ name: b.name, give: toGive(b.sales), since: oldestNotGiven(b.sales) })).filter((b) => b.give > 0);
+  const waitingCash = branchSales.map((b) => ({ name: b.name, give: toGive(b.sales, b.given), since: oldestNotGiven(b.sales, b.given) })).filter((b) => b.give > 0);
   const tiles: [string, number, boolean?][] = [
     ['Cash in drawer', s.cash], ['Telebirr', s.telebirr], ['Bank', s.bank], ['Not paid (short)', s.short, s.short > 0],
   ];

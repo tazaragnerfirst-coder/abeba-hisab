@@ -2,9 +2,9 @@
 export type Kind = 'flower' | 'pot' | 'supply' | 'shower' | 'extra' | 'asset';
 export type Item = { id: string; kind: Kind; name: string; price: number; qty: number; sold: number; unit?: string; photo?: string; condition?: 'OK' | 'Damaged' | 'Missing'; since?: number; deleted?: boolean };
 export type Line = { itemId: string; name: string; qty: number; ask: number; min: number; note?: string; was?: number };
-export type Sale = { id: string; at: number; lines: Line[]; agreed: number; received: number; change: 'returned' | 'left' | 'forgot'; method: 'cash' | 'telebirr' | 'bank'; returnedAt?: number; cancelledAt?: number; short?: number; shortPaidAt?: number; tag?: string; credit?: boolean; given?: number; payments?: Payment[] };
-/** Money a customer paid later for a sale that was not paid in full. given = when the worker handed it to the owner. */
-export type Payment = { at: number; amount: number; given?: number };
+export type Sale = { id: string; at: number; lines: Line[]; agreed: number; received: number; change: 'returned' | 'left' | 'forgot'; method: 'cash' | 'telebirr' | 'bank'; returnedAt?: number; cancelledAt?: number; short?: number; shortPaidAt?: number; tag?: string; credit?: boolean; payments?: Payment[] };
+/** Money a customer paid later for a sale that was not paid in full. */
+export type Payment = { at: number; amount: number };
 export type Move = { id: string; at: number; itemId: string; name: string; type: 'in' | 'out' | 'damaged' | 'adjust'; qty: number; photo?: string; note?: string }; // adjust: qty is the signed change
 export type Note = { id: string; at: number; text: string; photo?: string; deleted?: boolean };
 export type Settings = { id: string; markup: number; lowAt: number };
@@ -41,15 +41,31 @@ export const kept = (s: Sale) => {
   const over = Math.max(0, s.received - s.agreed);
   return Math.max(0, s.received - (s.change === 'returned' ? over : s.change === 'forgot' && s.returnedAt ? over : 0));
 };
-/** Cash the worker still has to give the owner: sales and later payments not yet ticked. */
-export const toGive = (sales: Sale[]) =>
-  sales.filter((s) => !s.cancelledAt).reduce((a, s) => a + (s.given ? 0 : kept(s)) + (s.payments ?? []).reduce((b, p) => b + (p.given ? 0 : p.amount), 0), 0);
-/** The oldest cash not yet given, for the warning when it waits for days. */
-export const oldestNotGiven = (sales: Sale[]) =>
-  Math.min(Infinity, ...sales.filter((s) => !s.cancelledAt).flatMap((s) => [...(!s.given && kept(s) > 0 ? [s.at] : []), ...(s.payments ?? []).filter((p) => !p.given).map((p) => p.at)]));
-/** Ticks (or unticks) the sale's own cash, or one later payment when index is given. */
-export const markGiven = (s: Sale, on: boolean, now: number, index?: number): Sale =>
-  index === undefined ? { ...s, given: on ? now : undefined } : { ...s, payments: (s.payments ?? []).map((p, i) => (i === index ? { ...p, given: on ? now : undefined } : p)) };
+/** The cash the worker holds for each day: cash sales of that day plus payments received that day. */
+export function cashByDay(sales: Sale[]): Map<string, number> {
+  const by = new Map<string, number>();
+  const add = (key: string, v: number) => v > 0 && by.set(key, (by.get(key) ?? 0) + v);
+  for (const s of sales) {
+    if (s.cancelledAt) continue;
+    add(dayKey(s.at), kept(s));
+    for (const p of s.payments ?? []) add(dayKey(p.at), p.amount);
+  }
+  return by;
+}
+/** What a day's tick says: how much cash was handed to the owner when it was ticked (0 = not given). */
+export type GivenDays = Record<string, number>;
+/** Cash not yet given to the owner: for each day, what was held minus what was ticked as given. */
+export const toGive = (sales: Sale[], given: GivenDays) => [...cashByDay(sales)].reduce((a, [k, v]) => a + Math.max(0, v - (given[k] ?? 0)), 0);
+/** Day keys that still wait for the tick, oldest first. */
+export const daysNotGiven = (sales: Sale[], given: GivenDays) => [...cashByDay(sales)].filter(([k, v]) => v > (given[k] ?? 0)).map(([k]) => k).sort();
+/** When the oldest cash that still waits for the tick was taken (for the warning when it waits for days). */
+export function oldestNotGiven(sales: Sale[], given: GivenDays): number {
+  const waiting = new Set(daysNotGiven(sales, given));
+  const times = sales.filter((s) => !s.cancelledAt).flatMap((s) => [s.at, ...(s.payments ?? []).map((p) => p.at)]).filter((t) => waiting.has(dayKey(t)));
+  return times.length ? Math.min(...times) : Infinity;
+}
+/** A sale whose day was handed to the owner can no longer be cancelled. */
+export const isLocked = (s: Sale, given: GivenDays) => (given[dayKey(s.at)] ?? 0) > 0;
 
 export const describe = (lines: Line[]) => lines.map((l) => (l.qty > 1 ? `${l.name} x${l.qty}` : l.name)).join(' + ');
 

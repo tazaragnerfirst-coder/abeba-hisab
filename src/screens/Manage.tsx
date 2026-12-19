@@ -56,7 +56,7 @@ export default function Manage({ nav, owner }: { nav: Nav; owner?: boolean }) {
           );
         })}
       </View>
-      <Row><Btn style={{ flex: 1 }} label="Send handover list" onPress={() => share(handover())} /><Btn label="SMS" onPress={() => sms(handover())} /></Row>
+      {!owner && <Row><Btn style={{ flex: 1 }} label="Send handover list" onPress={() => share(handover())} /><Btn label="SMS" onPress={() => sms(handover())} /></Row>}
       <T size={13} color={C.muted}>{savedText()} · Version {app.expo.version}</T>
     </ScrollView>
   );
@@ -70,6 +70,7 @@ export function Settings({ nav }: { nav: Nav }) {
   const [message, setMessage] = useState('');
   const [note, setNote] = useState('');
   const [, redraw] = useState(0);
+  const [more, setMore] = useState(false);
   const [code, setCode] = useState('');
   const [who, setWho] = useState('');
   const [place, setPlace] = useState('');
@@ -115,7 +116,8 @@ export function Settings({ nav }: { nav: Nav }) {
         {signedIn() ? (<>
           <Line title={getMeta('name') || (owner ? 'Owner' : 'Worker')} sub={owner ? 'Owner' : getMeta('branchName') || 'No branch'} />
           <Line title="Shop code" sub={getMeta('shop') ?? ''} />
-          <Line title="Disconnect from shop" red last onPress={() => confirm(pendingCount() > 0 ? `${pendingCount()} changes are not saved online yet. Tap "Save online now" first. Disconnect anyway?` : 'Disconnect? Data on this phone stays.', () => { signOut(); redraw((n) => n + 1); })} />
+          <Line title={more ? 'Less' : 'More'} last={!more} onPress={() => setMore(!more)} right={<T color={C.muted}>{more ? '˄' : '˅'}</T>} />
+          {more && <Line title="Disconnect from shop" red last onPress={() => confirm(pendingCount() > 0 ? `${pendingCount()} changes are not saved online yet. Tap "Save online now" first. Disconnect anyway?` : 'Disconnect? Data on this phone stays.', () => { signOut(); redraw((n) => n + 1); })} />}
         </>) : (<>
           {field(owner ? 'Shop code (leave empty for a new shop)' : 'Shop code', code, (t) => setCode(cleanCode(t)), { letterSpacing: 4, fontFamily: F.bold }, owner ? 'Empty = new shop' : 'AB7K29')}
           {field(owner ? 'Your name (optional)' : 'Your name', who, setWho)}

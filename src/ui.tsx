@@ -124,6 +124,30 @@ export function Popup({ visible = true, close, children, style }: { visible?: bo
 /** Window that slides up from the bottom; tapping outside closes it. */
 export const Sheet = Popup;
 
+/** A small "⋯" button. Risky actions (cancel, delete) wait inside it, in red, and are not shown on the page itself. */
+export function MoreMenu({ items }: { items: { label: string; note?: string; onPress: () => void }[] }) {
+  const [open, setOpen] = useState(false);
+  if (!items.length) return null;
+  return (
+    <>
+      <Pressable accessibilityRole="button" accessibilityLabel="More options" hitSlop={8} onPress={() => setOpen(true)} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }}>
+        <T size={22} bold color={C.muted}>⋯</T>
+      </Pressable>
+      {open && (
+        <Sheet close={() => setOpen(false)}>
+          {items.map((i) => (
+            <Pressable key={i.label} accessibilityRole="button" onPress={() => { setOpen(false); setTimeout(i.onPress, 250); }} style={{ paddingVertical: 14 }}>
+              <T bold color={C.red}>{i.label}</T>
+              {!!i.note && <T size={13} color={C.muted}>{i.note}</T>}
+            </Pressable>
+          ))}
+          <Btn label="Close" onPress={() => setOpen(false)} />
+        </Sheet>
+      )}
+    </>
+  );
+}
+
 type Ask = { title: string; text?: string; yes?: () => void; danger?: boolean };
 let ask: ((a: Ask) => void) | null = null;
 /** Yes / No question in the app's own style. Removing or deleting gets a red Yes. */

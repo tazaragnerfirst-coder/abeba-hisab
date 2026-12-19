@@ -1,5 +1,5 @@
 import { Linking, Share } from 'react-native';
-import { all, floatFor, items, settings } from './db';
+import { all, floatFor, givenDays, items, settings } from './db';
 import { changeOf, dateText, dayKey, figures, owed as owing, summary, timeText, toGive } from './logic';
 import { money } from './ui';
 
@@ -17,7 +17,7 @@ export function dayReport(now = Date.now()) {
     `Report: ${dateText(now)} (${timeText(now)})`,
     ...figures(s).map(([k, v]) => `${k}: ${money(v)}`),
     `CASH IN HAND: ${money(s.cash)} birr`,
-    toGive(sales) > 0 ? `Not given to the owner yet: ${money(toGive(sales))} birr` : '',
+    toGive(sales, givenDays()) > 0 ? `Not given to the owner yet: ${money(toGive(sales, givenDays()))} birr` : '',
     owed.length ? `Still owed to customers: ${money(owed.reduce((a, x) => a + changeOf(x), 0))}` : '',
     ...unpaid.map((x) => `${x.credit ? 'Credit' : 'Not paid'}: ${money(owing(x))}${x.tag ? ` - ${x.tag}` : ''} (${dateText(x.at)}, ${timeText(x.at)})`),
     ...cancelled.map((x) => `Cancelled: ${money(x.agreed)} (${timeText(x.at)})`),
