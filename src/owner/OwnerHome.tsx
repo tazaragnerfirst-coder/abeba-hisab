@@ -3,7 +3,7 @@ import SyncStrip from '../SyncStrip';
 import ClockWarning from '../ClockWarning';
 import { Pressable, ScrollView, View } from 'react-native';
 import { all, floatFor, getMeta, spaceInfo, useData } from '../db';
-import { changeOf, change, dateText, dayKey, dayAt, lastDays, summary } from '../logic';
+import { changeOf, change, dateText, dayKey, dayAt, lastDays, oldestNotGiven, owed as owing, summary, toGive } from '../logic';
 import { Nav } from '../nav';
 import { lowStock } from '../report';
 import { approve, membersCached, reject } from '../account';
@@ -21,8 +21,13 @@ export default function OwnerHome({ nav }: { nav: Nav }) {
   const days = lastDays(sales, 7, now);
   const top = Math.max(1, ...days.map((d) => d.total));
   const low = lowStock();
-  const unpaid = sales.filter((x) => !x.cancelledAt && x.short && !x.shortPaidAt);
+  const unpaid = sales.filter((x) => owing(x) > 0);
   const owed = sales.filter((x) => !x.cancelledAt && x.change === 'forgot' && !x.returnedAt);
+  let branchList: { id: string; name: string }[] = [];
+  try { branchList = JSON.parse(getMeta('branches') ?? '[]'); } catch { /* none yet */ }
+  const branchSales = branchList.map((b) => ({ ...b, sales: spaceInfo(b.id).sales }));
+  const branchOf = (id: string) => branchSales.find((b) => b.sales.some((x) => x.id === id))?.name ?? '';
+  const waitingCash = branchSales.map((b) => ({ name: b.name, give: toGive(b.sales), since: oldestNotGiven(b.sales) })).filter((b) => b.give > 0);
   const tiles: [string, number, boolean?][] = [
     ['Cash in drawer', s.cash], ['Telebirr', s.telebirr], ['Bank', s.bank], ['Not paid (short)', s.short, s.short > 0],
   ];
@@ -111,9 +116,24 @@ export default function OwnerHome({ nav }: { nav: Nav }) {
       </Card>
       <Card style={{ gap: 8 }}>
         <T bold>Needs attention</T>
-        {low.length === 0 && unpaid.length === 0 && owed.length === 0 && <T color={C.muted}>Nothing right now.</T>}
+        {low.length === 0 && unpaid.length === 0 && owed.length === 0 && waitingCash.length === 0 && <T color={C.muted}>Nothing right now.</T>}
         {low.slice(0, 6).map((i) => <Row key={i.id} style={{ justifyContent: 'space-between' }}><T>{i.name}</T><T bold color={C.red}>{i.qty} left</T></Row>)}
-        {unpaid.length > 0 && <Row style={{ justifyContent: 'space-between' }}><T>Not paid · {unpaid.length} sale(s)</T><T bold>{money(unpaid.reduce((a, x) => a + (x.short ?? 0), 0))}</T></Row>}
+        {waitingCash.map((b) => {
+          const days = Math.floor((now - b.since) / 86400000);
+          return <Row key={b.name} style={{ justifyContent: 'space-between' }}><View style={{ flex: 1 }}><T>Cash not given · {b.name}</T>{days >= 2 && <T size={12} bold color={C.red}>Oldest is {days} days old</T>}</View><T bold color={days >= 2 ? C.red : C.ink}>{money(b.give)}</T></Row>;
+        })}
+        {unpaid.length > 0 && <T bold style={{ marginTop: 4 }}>Customers owe · {money(unpaid.reduce((a, x) => a + owing(x), 0))}</T>}
+        {unpaid.sort((a, b) => a.at - b.at).slice(0, 8).map((x) => {
+          const old = now - x.at > 2 * 86400000;
+          return (
+            <Pressable key={x.id} accessibilityRole="button" onPress={() => nav.go({ name: 'saleView', id: x.id })}>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <View style={{ flex: 1 }}><T>{x.credit ? 'Credit · ' : ''}{x.tag || 'No name'}</T><T size={12} color={old ? C.red : C.muted}>{[branchOf(x.id), dateText(x.at)].filter(Boolean).join(' · ')}</T></View>
+                <T bold color={C.red}>{money(owing(x))}</T>
+              </Row>
+            </Pressable>
+          );
+        })}
         {owed.length > 0 && <Row style={{ justifyContent: 'space-between' }}><T>Change owed to customers</T><T bold>{money(owed.reduce((a, x) => a + changeOf(x), 0))}</T></Row>}
       </Card>
       <Btn label="Branches" onPress={() => nav.go({ name: 'branches' })} />

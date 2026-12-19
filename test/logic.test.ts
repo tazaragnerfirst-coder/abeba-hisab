@@ -92,3 +92,30 @@ test('branches group approved workers', () => {
   assert.match(authMessage('EMAIL_EXISTS'), /already has an account/);
   assert.match(authMessage('INVALID_LOGIN_CREDENTIALS'), /Wrong number or PIN/);
 });
+
+test('credit sale: part payments, owed and cash to give', async () => {
+  const { owed, addPayment, toGive, markGiven, kept, summary } = await import('../src/logic.ts');
+  const base = { id: 'a', at: Date.UTC(2026, 11, 19, 9), lines: [], agreed: 390, received: 0, change: 'returned', method: 'cash', short: 390, credit: true, tag: 'Almaz' } as any;
+  assert.equal(owed(base), 390);
+  assert.equal(kept(base), 0);
+  let s = addPayment(base, 100, base.at + 1);
+  assert.equal(owed(s), 290);
+  assert.equal(toGive([s]), 100);
+  s = markGiven(s, true, base.at + 2, 0);
+  assert.equal(toGive([s]), 0);
+  s = addPayment(s, 9999, base.at + 3); // never more than is owed
+  assert.equal(owed(s), 0);
+  assert.equal(toGive([s]), 290);
+  const day = summary([s], new Date(base.at).toLocaleDateString('en-CA'), 0);
+  assert.ok(day.shortPaid >= 0);
+});
+
+test('cash sale: given tick, change given back is not kept', async () => {
+  const { toGive, markGiven, kept } = await import('../src/logic.ts');
+  const s = { id: 'b', at: 1, lines: [], agreed: 390, received: 500, change: 'returned', method: 'cash' } as any;
+  assert.equal(kept(s), 390);
+  assert.equal(kept({ ...s, change: 'left' }), 500);
+  assert.equal(kept({ ...s, method: 'bank' }), 0);
+  assert.equal(toGive([s]), 390);
+  assert.equal(toGive([markGiven(s, true, 5)]), 0);
+});

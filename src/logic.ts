@@ -2,7 +2,9 @@
 export type Kind = 'flower' | 'pot' | 'supply' | 'shower' | 'extra' | 'asset';
 export type Item = { id: string; kind: Kind; name: string; price: number; qty: number; sold: number; unit?: string; photo?: string; condition?: 'OK' | 'Damaged' | 'Missing'; since?: number; deleted?: boolean };
 export type Line = { itemId: string; name: string; qty: number; ask: number; min: number; note?: string; was?: number };
-export type Sale = { id: string; at: number; lines: Line[]; agreed: number; received: number; change: 'returned' | 'left' | 'forgot'; method: 'cash' | 'telebirr' | 'bank'; returnedAt?: number; cancelledAt?: number; short?: number; shortPaidAt?: number; tag?: string };
+export type Sale = { id: string; at: number; lines: Line[]; agreed: number; received: number; change: 'returned' | 'left' | 'forgot'; method: 'cash' | 'telebirr' | 'bank'; returnedAt?: number; cancelledAt?: number; short?: number; shortPaidAt?: number; tag?: string; credit?: boolean; given?: number; payments?: Payment[] };
+/** Money a customer paid later for a sale that was not paid in full. given = when the worker handed it to the owner. */
+export type Payment = { at: number; amount: number; given?: number };
 export type Move = { id: string; at: number; itemId: string; name: string; type: 'in' | 'out' | 'damaged' | 'adjust'; qty: number; photo?: string; note?: string }; // adjust: qty is the signed change
 export type Note = { id: string; at: number; text: string; photo?: string; deleted?: boolean };
 export type Settings = { id: string; markup: number; lowAt: number };
@@ -22,6 +24,33 @@ export const totals = (lines: Line[]) => ({
   min: lines.reduce((s, l) => s + l.min * l.qty, 0),
 });
 export const changeOf = (s: Pick<Sale, 'agreed' | 'received' | 'method'>) => Math.max(0, s.received - s.agreed); // what the customer gave above the price, by cash or by transfer
+
+// ---- Money not paid yet, and cash handed to the owner ----
+/** What the customer has paid later so far. An old sale marked "Paid" in one tap counts as fully paid. */
+export const paidLater = (s: Sale) => (s.payments?.length ? s.payments.reduce((a, p) => a + p.amount, 0) : s.shortPaidAt ? s.short ?? 0 : 0);
+/** What the customer still owes for this sale. */
+export const owed = (s: Sale) => (s.cancelledAt ? 0 : Math.max(0, (s.short ?? 0) - paidLater(s)));
+/** Adds a payment (never more than what is owed). */
+export const addPayment = (s: Sale, amount: number, at: number): Sale => {
+  const a = Math.min(Math.max(0, Math.round(amount)), owed(s));
+  return a > 0 ? { ...s, payments: [...(s.payments ?? []), { at, amount: a }] } : s;
+};
+/** Cash from this sale that sits with the worker (a transfer or a credit sale has none). Change given back is not counted. */
+export const kept = (s: Sale) => {
+  if (s.cancelledAt || s.method !== 'cash') return 0;
+  const over = Math.max(0, s.received - s.agreed);
+  return Math.max(0, s.received - (s.change === 'returned' ? over : s.change === 'forgot' && s.returnedAt ? over : 0));
+};
+/** Cash the worker still has to give the owner: sales and later payments not yet ticked. */
+export const toGive = (sales: Sale[]) =>
+  sales.filter((s) => !s.cancelledAt).reduce((a, s) => a + (s.given ? 0 : kept(s)) + (s.payments ?? []).reduce((b, p) => b + (p.given ? 0 : p.amount), 0), 0);
+/** The oldest cash not yet given, for the warning when it waits for days. */
+export const oldestNotGiven = (sales: Sale[]) =>
+  Math.min(Infinity, ...sales.filter((s) => !s.cancelledAt).flatMap((s) => [...(!s.given && kept(s) > 0 ? [s.at] : []), ...(s.payments ?? []).filter((p) => !p.given).map((p) => p.at)]));
+/** Ticks (or unticks) the sale's own cash, or one later payment when index is given. */
+export const markGiven = (s: Sale, on: boolean, now: number, index?: number): Sale =>
+  index === undefined ? { ...s, given: on ? now : undefined } : { ...s, payments: (s.payments ?? []).map((p, i) => (i === index ? { ...p, given: on ? now : undefined } : p)) };
+
 export const describe = (lines: Line[]) => lines.map((l) => (l.qty > 1 ? `${l.name} x${l.qty}` : l.name)).join(' + ');
 
 /** The day's figures for the screens and the report; empty (zero) ones are left out. */
@@ -29,7 +58,7 @@ export function figures(s: ReturnType<typeof summary>): [string, number][] {
   const rows: [string, number][] = [['Starting change', s.float], [`Sales (${s.count})`, s.total], ['Extra above minimum', s.extra], ['Change left by customers', s.left], ['Forgotten change', s.forgot], ['Returned to customers', s.returned], ['Telebirr', s.telebirr], ['Bank', s.bank], ['Short (not paid)', s.short], ['Short paid back', s.shortPaid]];
   return rows.filter(([, v]) => v !== 0);
 }
-export const howPaid = (s: Sale) => (s.cancelledAt ? 'Cancelled' : s.method === 'telebirr' ? 'Telebirr' : s.method === 'bank' ? 'Bank' : s.short ? `Cash · short ${s.short}${s.shortPaidAt ? ' (paid)' : ''}` : 'Cash') + (s.tag ? ` · ${s.tag}` : '');
+export const howPaid = (s: Sale) => (s.cancelledAt ? 'Cancelled' : s.method === 'telebirr' ? 'Telebirr' : s.method === 'bank' ? 'Bank' : s.credit ? `Credit${owed(s) === 0 ? ' (paid)' : ''}` : s.short ? `Cash · short ${s.short}${owed(s) === 0 ? ' (paid)' : ''}` : 'Cash') + (s.tag ? ` · ${s.tag}` : '');
 
 /** Damaged records of the same name, added up; newest first. */
 export function groupDamaged(moves: Move[], nameOf: (m: Move) => string) {
@@ -94,7 +123,7 @@ export function summary(sales: Sale[], key: string, float: number) {
   const transferred = sum(today.filter((s) => s.method !== 'cash'), (s) => s.agreed);
   // paid less than agreed: not in the drawer until the customer brings it
   const short = sum(today, (s) => s.short ?? 0);
-  const shortPaid = sum(live.filter((s) => s.shortPaidAt && dayKey(s.shortPaidAt) === key), (s) => s.short ?? 0);
+  const shortPaid = sum(live, (s) => (s.payments ?? []).filter((p) => dayKey(p.at) === key).reduce((a, p) => a + p.amount, 0) + (!s.payments?.length && s.shortPaidAt && dayKey(s.shortPaidAt) === key ? s.short ?? 0 : 0));
   // money that really sat in the drawer: left / forgotten change of cash sales only; a transfer overpayment given back in cash leaves the drawer
   const heldLeft = sum(today.filter((s) => s.method === 'cash'), (s) => (s.change === 'left' ? changeOf(s) : 0));
   const heldForgot = sum(today.filter((s) => s.method === 'cash'), (s) => (s.change === 'forgot' ? changeOf(s) : 0));

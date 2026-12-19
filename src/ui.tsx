@@ -1,12 +1,26 @@
 import { ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Animated, Easing, Modal, Pressable, PressableProps, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 export const C = { bg: '#F1F1F3', card: '#FFFFFF', soft: '#F8F8FA', ink: '#0D0D0F', muted: '#5F6370', line: '#D8D8DC', orange: '#F39230', orangeText: '#A85200', red: '#B3261E' };
 export const F = { regular: 'Figtree_400Regular', bold: 'Figtree_700Bold' };
 
 export function T({ children, size = 15, bold, color = C.ink, style, lines }: { children: ReactNode; size?: number; bold?: boolean; color?: string; style?: any; lines?: number }) {
   return <Text numberOfLines={lines} style={[{ fontSize: size, color, fontFamily: bold ? F.bold : F.regular, fontVariant: ['tabular-nums'] }, style]}>{children}</Text>;
+}
+/** Small white pill: orange "Not given" until the cash has gone to the owner, then green "Given". Without onPress it only shows the state. */
+export function GivenPill({ on, onPress }: { on: boolean; onPress?: () => void }) {
+  const color = on ? '#1B9A3E' : '#D9992B';
+  const body = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#FFFFFF', borderRadius: 99, paddingVertical: 3, paddingLeft: 6, paddingRight: 11, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 3 }}>
+      <Svg width={15} height={15} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        <Circle cx={12} cy={12} r={9.5} />
+        <Path d={on ? 'M8 12.5l2.7 2.7L16 9.5' : 'M12 7v6M12 16.5v.5'} />
+      </Svg>
+      <T size={12} bold color={color}>{on ? 'Given' : 'Not given'}</T>
+    </View>
+  );
+  return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={on ? 'Given to owner. Tap to undo' : 'Mark as given to owner'} hitSlop={8} onPress={onPress}>{body}</Pressable> : body;
 }
 export const Card = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.card, style]}>{children}</View>;
 export const Row = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.row, style]}>{children}</View>;

@@ -41,7 +41,7 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   const [otherGot, setOtherGot] = useState('');
   const [change, setChange] = useState<Sale['change']>('returned');
   const [paidIn, setPaidIn] = useState(''); // what arrived by transfer; empty = the agreed price
-  const [way, setWay] = useState<'cash' | 'bank' | 'telebirr'>('cash');
+  const [way, setWay] = useState<'cash' | 'bank' | 'telebirr' | 'credit'>('cash');
   const [paid, setPaid] = useState<number | null>(null); // set when the sale is saved: shows the tick for a moment
   const saved = useRef(false);
 
@@ -57,6 +57,16 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   // a short payment can be recorded only after the received amount is typed
   const canShort = priceOk && back < 0 && picked === 'other' && otherGot.trim() !== '';
 
+  const needName = way === 'credit' && !tag.trim();
+  const credit = () => {
+    if (saved.current || needName) return;
+    saved.current = true;
+    saveSale({ id: newId(), at: past ?? Date.now(), lines, agreed, method: 'cash', received: 0, change: 'returned', short: agreed, credit: true, tag: tag.trim() });
+    sync();
+    setPaid(agreed);
+    setTimeout(() => { cart.drop(id); nav.home(); }, 1000);
+  };
+
   const done = (method: Sale['method'], short = 0) => {
     if (saved.current) return; // a double tap must not record the sale twice
     saved.current = true;
@@ -70,7 +80,7 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Charge</T><Btn label="Back" onPress={nav.back} /></Row>
-      {bill.length > 0 && <Row><Field label="Who is it? (optional)" placeholder="Red shirt" value={tag} onChangeText={(v) => cart.setTag(id, v)} maxLength={30} /></Row>}
+      {bill.length > 0 && <Row><Field label={way === 'credit' ? 'Who is it? (needed for credit)' : 'Who is it? (optional)'} placeholder="Red shirt" value={tag} onChangeText={(v) => cart.setTag(id, v)} maxLength={30} /></Row>}
       <Pressable accessibilityRole="button" onPress={() => setWhen(!when)}>
         <Card style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 }}>
           <T color={C.muted}>When</T>
@@ -146,9 +156,9 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
       {missing && lines.length > 0 && <T color={C.red}>Enter the missing price.</T>}
       {!missing && agreed > 0 && agreed < t.min && <T color={C.muted}>Below minimum ({money(t.min)})</T>}
       <Row style={{ backgroundColor: '#E4E4E9', borderRadius: 16, padding: 3 }}>
-        {(['cash', 'bank', 'telebirr'] as const).map((w) => (
+        {(['cash', 'bank', 'telebirr', 'credit'] as const).map((w) => (
           <Pressable key={w} accessibilityRole="button" onPress={() => { setWay(w); setChange('returned'); }} style={{ flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: 13, backgroundColor: way === w ? '#FFFFFF' : 'transparent', ...(way === w ? { elevation: 2 } : null) }}>
-            <T bold={way === w} color={way === w ? C.ink : C.muted}>{w === 'cash' ? 'Cash' : w === 'bank' ? 'Bank' : 'Telebirr'}</T>
+            <T bold={way === w} color={way === w ? C.ink : C.muted}>{w === 'cash' ? 'Cash' : w === 'bank' ? 'Bank' : w === 'telebirr' ? 'Telebirr' : 'Credit'}</T>
           </Pressable>
         ))}
       </Row>
@@ -175,7 +185,17 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
       <SlideButton label="Slide: Done · Cash" color={C.orange} disabled={!priceOk || back < 0} onDone={() => done('cash')} />
       </>
       )}
-      {way !== 'cash' && (
+      {way === 'credit' && (
+      <>
+      <Card style={{ gap: 4 }}>
+        <T bold>Pay later (ዱቤ)</T>
+        <T size={14} color={C.muted}>The customer takes it now and pays later, all at once or in parts. No cash comes in today.</T>
+        {needName && <T size={14} bold color={C.red}>Write who it is above.</T>}
+      </Card>
+      <SlideButton label="Slide: Done · Credit" color={C.ink} disabled={!priceOk || needName} onDone={credit} />
+      </>
+      )}
+      {(way === 'bank' || way === 'telebirr') && (
       <>
       <Row><Field label="Transfer received (only if not the full price)" keyboardType="number-pad" value={paidIn} onChangeText={setPaidIn} placeholder={money(agreed)} /></Row>
       {over > 0 && (

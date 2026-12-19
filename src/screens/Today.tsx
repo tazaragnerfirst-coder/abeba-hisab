@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import Calculator from '../calculator';
 import { all, floatFor, getMeta, put, useData } from '../db';
-import { changeOf, dateText, dayKey, describe, figures, howPaid, summary, timeText } from '../logic';
+import { addPayment, changeOf, dateText, dayKey, describe, figures, howPaid, owed as owing, summary, timeText, toGive } from '../logic';
 import { Nav } from '../nav';
 import { Cut, Entry, Paper } from '../receipt';
 import { dayReport, lowStock, share, sms } from '../report';
@@ -17,10 +17,12 @@ export default function Today({ nav }: { nav: Nav }) {
   const now = Date.now();
   const key = dayKey(now);
   const sales = all('sales');
+  const [part, setPart] = useState<string | null>(null);
+  const [partAmt, setPartAmt] = useState('');
   const s = summary(sales, key, floatFor(now));
   const [float, setFloat] = useState<string | null>(null);
   const owed = sales.filter((x) => !x.cancelledAt && x.change === 'forgot' && !x.returnedAt);
-  const unpaid = sales.filter((x) => !x.cancelledAt && x.short && !x.shortPaidAt);
+  const unpaid = sales.filter((x) => owing(x) > 0);
   const brief = figures(s).filter(([k]) => k.startsWith('Sales') || ['Telebirr', 'Bank', 'Change left by customers', 'Short (not paid)'].includes(k));
   const recent = sales.filter((x) => dayKey(x.at) === key).sort((a, b) => b.at - a.at).slice(0, 3);
   const low = lowStock();
@@ -86,15 +88,29 @@ export default function Today({ nav }: { nav: Nav }) {
         </Row>
       ))}
 
+      {toGive(sales) > 0 && <T size={14} color={C.muted}>Cash to give the owner: <T bold>{money(toGive(sales))} birr</T> · tick each sale when given</T>}
       {unpaid.length > 0 && <T size={16} bold>Not paid yet</T>}
       {unpaid.map((x) => (
-        <Row key={x.id} style={{ justifyContent: 'space-between' }}>
-          <View style={{ flex: 1 }}>
-            <T bold color={C.red}>{money(x.short!)} birr</T>
-            <T size={12} color={C.muted}>{x.tag || describe(x.lines)} · {dateText(x.at)}, {timeText(x.at)}</T>
-          </View>
-          <Btn label="Paid" onPress={() => confirm(`Did they pay the ${money(x.short!)} birr in cash?`, () => { put('sales', { ...x, shortPaidAt: Date.now() }); sync(); })} />
-        </Row>
+        <Card key={x.id} style={{ gap: 8 }}>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <View style={{ flex: 1 }}>
+              <T bold>{x.credit ? 'Credit · ' : ''}{x.tag || describe(x.lines)}</T>
+              <T size={12} color={C.muted}>{dateText(x.at)}, {timeText(x.at)}{x.credit ? ` · total ${money(x.agreed)}` : ''}</T>
+            </View>
+            <T bold size={18} color={C.red}>{money(owing(x))}</T>
+          </Row>
+          {part === x.id ? (
+            <Row>
+              <Field label="Paid now" keyboardType="number-pad" value={partAmt} onChangeText={setPartAmt} autoFocus />
+              <Btn kind="on" label="Save" disabled={num(partAmt) <= 0} onPress={() => { put('sales', addPayment(x, num(partAmt), Date.now())); setPart(null); setPartAmt(''); sync(); }} />
+            </Row>
+          ) : (
+            <Row>
+              <Btn style={{ flex: 1 }} label="Paid part" onPress={() => { setPart(x.id); setPartAmt(''); }} />
+              <Btn style={{ flex: 1 }} kind="on" label={`Paid all ${money(owing(x))}`} onPress={() => confirm(`Did they pay the ${money(owing(x))} birr in cash?`, () => { put('sales', addPayment(x, owing(x), Date.now())); sync(); })} />
+            </Row>
+          )}
+        </Card>
       ))}
 
       <Paper>
