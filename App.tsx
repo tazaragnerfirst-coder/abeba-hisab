@@ -13,7 +13,7 @@ import { Slide } from './src/slide';
 import { fetchUpdate, restartIfReady } from './src/update';
 import { OWNER } from './src/variant';
 import OwnerApp from './src/owner/OwnerApp';
-import { C, DialogHost, Icon, T, ToastPill, toast } from './src/ui';
+import { Backdrop, C, DialogHost, FloatNav, ToastPill, toast } from './src/ui';
 import Sale from './src/screens/Sale';
 import Charge from './src/screens/Charge';
 import Today from './src/screens/Today';
@@ -112,31 +112,23 @@ function WorkerApp() {
     }
   };
   const tabs = route.name === 'sale' || route.name === 'today' || route.name === 'manage';
-  const tab = (name: 'today' | 'manage', label: string) => (
-    <Pressable accessibilityRole="tab" onPress={() => nav.go({ name })} style={{ width: 90, alignItems: 'center', padding: 8 }}>
-      <Icon name={name} color={route.name === name ? C.orangeText : C.ink} />
-      <T size={13} bold={route.name === name} color={route.name === name ? C.orangeText : C.muted}>{label}</T>
-    </Pressable>
-  );
-
   return (
     <SafeAreaProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
         <StatusBar style="dark" />
+        <Backdrop />
         <DialogHost />
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, paddingBottom: tabs ? 84 : 0 }}>
             <View style={{ flex: 1, display: route.name === 'sale' ? 'flex' : 'none' }}><Sale nav={nav} cart={cart} /></View>
             {route.name !== 'sale' && <Slide key={`${stack.length}${route.name}`} dir={dir}>{screen()}</Slide>}
           </View>
           {tabs && (
-            <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingVertical: 8 }}>
-              {tab('today', 'Today')}
-              <Pressable accessibilityRole="button" accessibilityLabel="New sale" onPress={nav.home} style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="plus" size={30} color="#FFFFFF" />
-              </Pressable>
-              {tab('manage', 'Manage')}
-            </View>
+            <FloatNav items={[
+              { icon: 'home', label: 'Today', on: route.name === 'today', onPress: () => nav.go({ name: 'today' }) },
+              { icon: 'plus', label: 'New sale', big: true, onPress: nav.home },
+              { icon: 'grid', label: 'Manage', on: route.name === 'manage', onPress: () => nav.go({ name: 'manage' }) },
+            ]} />
           )}
         </KeyboardAvoidingView>
         <ToastPill />

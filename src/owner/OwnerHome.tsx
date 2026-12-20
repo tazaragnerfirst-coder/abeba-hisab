@@ -8,7 +8,7 @@ import { Nav } from '../nav';
 import { lowStock } from '../report';
 import { approve, membersCached, reject } from '../account';
 import { signedIn } from '../sync';
-import { Btn, C, Card, NoteButton, Num, Row, T, confirm, money } from '../ui';
+import { Btn, C, Card, Icon, NoteButton, Num, Row, T, WarmStrip, confirm, money } from '../ui';
 
 /** The owner's first screen: today at a glance, the last 7 days, and what needs attention. */
 export default function OwnerHome({ nav }: { nav: Nav }) {
@@ -68,13 +68,15 @@ export default function OwnerHome({ nav }: { nav: Nav }) {
       })()}
       <ClockWarning />
       <SyncStrip />
-      <Card>
-        <T size={14}>Sales today ({s.count})</T>
-        <T size={40} bold><Num value={s.total} size={40} bold /> <T size={18}>birr</T></T>
-        {pct !== null && <T size={13} bold color={pct >= 0 ? '#1E7A46' : C.red}>{pct >= 0 ? '▲' : '▼'} {Math.abs(pct)}% vs yesterday</T>}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+      <Card style={{ padding: 10, gap: 10 }}>
+        <WarmStrip>
+          <T size={14}>Sales today · {s.count}</T>
+          <T size={40} bold><Num value={s.total} size={40} bold /> <T size={18}>birr</T></T>
+          {pct !== null && <T size={13} bold color={pct >= 0 ? '#14633C' : C.red}>{pct >= 0 ? '▲' : '▼'} {Math.abs(pct)}% vs yesterday</T>}
+        </WarmStrip>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {tiles.map(([label, v, bad]) => (
-            <View key={label} style={{ width: '48%', flexGrow: 1, backgroundColor: C.soft, borderRadius: 14, padding: 12 }}>
+            <View key={label} style={{ width: '48%', flexGrow: 1, backgroundColor: C.soft, borderRadius: 16, padding: 12 }}>
               <T size={13} color={C.muted}>{label}</T>
               <T size={19} bold color={bad ? C.red : C.ink}>{money(v)}</T>
             </View>
@@ -88,19 +90,22 @@ export default function OwnerHome({ nav }: { nav: Nav }) {
         const rows = list.map((b, n) => { const x = spaceInfo(b.id); const mine = summary(x.sales, dayKey(now), 0); return { ...b, total: mine.total, count: mine.count, lastAt: x.lastAt, color: ['#F39230', '#7B6FD0', '#2E9E8F', '#D9577A'][n % 4] }; });
         const most = Math.max(1, ...rows.map((r) => r.total));
         return (
-          <Card style={{ gap: 10 }}>
-            <T bold>Branches today</T>
+          <View style={{ gap: 8 }}>
+            <T bold size={17} style={{ marginLeft: 4 }}>Branches today</T>
             {rows.map((r) => {
               const quiet = r.lastAt > 0 && now - r.lastAt > 2 * 86400000;
               return (
-                <Pressable key={r.id} accessibilityRole="button" onPress={() => nav.go({ name: 'branch', id: r.id })} style={{ gap: 5 }}>
-                  <Row style={{ justifyContent: 'space-between' }}><T bold>{r.name}</T><T bold>{money(r.total)}</T></Row>
+                <Pressable key={r.id} accessibilityRole="button" onPress={() => nav.go({ name: 'branch', id: r.id })} style={{ gap: 6, backgroundColor: C.card, borderRadius: 22, padding: 14, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 1 }}>
+                  <Row style={{ justifyContent: 'space-between' }}>
+                    <Row style={{ gap: 10 }}><View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: r.color, alignItems: 'center', justifyContent: 'center' }}><T bold color="#fff">{(r.name[0] ?? '?').toUpperCase()}</T></View><T bold>{r.name}</T></Row>
+                    <T bold>{money(r.total)}</T>
+                  </Row>
                   <View style={{ height: 8, borderRadius: 4, backgroundColor: '#E4E4E9', overflow: 'hidden' }}><View style={{ width: `${(r.total / most) * 100}%`, height: 8, backgroundColor: r.color }} /></View>
                   <T size={12} color={quiet ? C.red : C.muted}>{r.count} sale{r.count === 1 ? '' : 's'}{r.lastAt ? ` · last saved ${dateText(r.lastAt)}` : ' · nothing saved yet'}{quiet ? ' · quiet for days' : ''}</T>
                 </Pressable>
               );
             })}
-          </Card>
+          </View>
         );
       })()}
       <Card>
@@ -117,7 +122,7 @@ export default function OwnerHome({ nav }: { nav: Nav }) {
       <Card style={{ gap: 8 }}>
         <T bold>Needs attention</T>
         {low.length === 0 && unpaid.length === 0 && owed.length === 0 && waitingCash.length === 0 && <T color={C.muted}>Nothing right now.</T>}
-        {low.slice(0, 6).map((i) => <Row key={i.id} style={{ justifyContent: 'space-between' }}><T>{i.name}</T><T bold color={C.red}>{i.qty} left</T></Row>)}
+        {low.slice(0, 6).map((i) => <Row key={i.id} style={{ justifyContent: 'space-between' }}><Row style={{ gap: 10, flex: 1 }}><View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: C.tint, alignItems: 'center', justifyContent: 'center' }}><Icon name="low" size={18} color={C.orangeText} /></View><T>{i.name}</T></Row><T bold color={C.red}>{i.qty} left</T></Row>)}
         {waitingCash.map((b) => {
           const days = Math.floor((now - b.since) / 86400000);
           return <Row key={b.name} style={{ justifyContent: 'space-between' }}><View style={{ flex: 1 }}><T>Cash not given · {b.name}</T>{days >= 2 && <T size={12} bold color={C.red}>Oldest is {days} days old</T>}</View><T bold color={days >= 2 ? C.red : C.ink}>{money(b.give)}</T></Row>;

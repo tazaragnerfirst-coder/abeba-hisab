@@ -1,8 +1,8 @@
 import { ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Animated, Easing, Modal, Pressable, PressableProps, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
-import Svg, { Circle, Path } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
-export const C = { bg: '#F1F1F3', card: '#FFFFFF', soft: '#F8F8FA', ink: '#0D0D0F', muted: '#5F6370', line: '#D8D8DC', orange: '#F39230', orangeText: '#A85200', red: '#B3261E' };
+export const C = { bg: '#F6F5F1', card: '#FFFFFF', soft: '#F6F5F1', ink: '#16161D', muted: '#5F6370', line: '#E4E4EA', orange: '#F39230', orangeText: '#A85200', red: '#B3261E', green: '#14633C', tint: '#FFF1DB', chip: '#EDEDF2' };
 export const F = { regular: 'Figtree_400Regular', bold: 'Figtree_700Bold' };
 
 export function T({ children, size = 15, bold, color = C.ink, style, lines }: { children: ReactNode; size?: number; bold?: boolean; color?: string; style?: any; lines?: number }) {
@@ -131,7 +131,7 @@ export function MoreMenu({ items }: { items: { label: string; note?: string; onP
   return (
     <>
       <Pressable accessibilityRole="button" accessibilityLabel="More options" hitSlop={8} onPress={() => setOpen(true)} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }}>
-        <T size={22} bold color={C.muted}>⋯</T>
+        <Icon name="more" size={26} color={C.muted} />
       </Pressable>
       {open && (
         <Sheet close={() => setOpen(false)}>
@@ -194,8 +194,8 @@ export function SearchBox({ value, onChange }: { value: string; onChange: (v: st
 export function Round({ sign, label, onPress, dark }: { sign: '−' | '+'; label: string; onPress: () => void; dark?: boolean }) {
   return (
     <Press accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
-      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: dark ? C.ink : C.bg, alignItems: 'center', justifyContent: 'center' }}>
-      <T size={22} color={dark ? '#FFFFFF' : C.ink}>{sign}</T>
+      style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: dark ? C.ink : C.chip, alignItems: 'center', justifyContent: 'center' }}>
+      <Icon name={sign === '+' ? 'plus' : 'minus'} size={20} color={dark ? '#FFFFFF' : C.ink} />
     </Press>
   );
 }
@@ -210,7 +210,7 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
 export const num = (v: string) => Math.max(0, Math.round(Number(v.replace(/[^0-9]/g, '')) || 0));
 export const money = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
-const PATHS = {
+export const PATHS = {
   send: 'M4 12l16-8-6 16-3-6z',
   sms: 'M4 5h16v11H9l-5 4z',
   history: 'M12 7v5l3 2M4 12a8 8 0 1 0 2-5M4 4v4h4',
@@ -222,9 +222,38 @@ const PATHS = {
   note: 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7',
   today: 'M9 3h6a6 6 0 0 1 6 6v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6V9a6 6 0 0 1 6-6zM7 14l3-3 3 2 4-4',
   manage: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  home: 'M3 11l9-8 9 8M5 10v10h14V10',
+  sell: 'M6 7h12l-1 12H7zM9 7a3 3 0 0 1 6 0',
+  count: 'M9 11l2 2 4-4M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z',
+  stockin: 'M12 4v12M7 11l5 5 5-5M5 20h14',
+  bell: 'M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15zM10 21h4',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  chev: 'M9 6l6 6-6 6',
+  back: 'M15 6l-6 6 6 6',
+  bank: 'M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18',
+  phone: 'M9 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2',
+  cash: 'M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  owe: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v6l3 2',
+  low: 'M12 3l9 16H3zM12 10v4M12 17v.5',
+  change: 'M4 12h13M13 7l5 5-5 5',
+  grid: 'M5 4h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM14 4h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM5 13h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM14 13h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z',
+  doc: 'M6 3h9l3 3v15H6zM9 11h6M9 15h6',
+  cog: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  user: 'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21a8 8 0 0 1 16 0',
+  price: 'M4 12l8-8h8v8l-8 8zM15.5 7.5h.01',
+  cloud: 'M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 11a3.5 3.5 0 0 1-.5 7z',
+  app: 'M8 3h8a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM11 18h2',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  minus: 'M5 12h14',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4',
+  warn: 'M12 3a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM12 7v6M12 16.5v.5',
+  dbl: 'M6 7l5 5-5 5M13 7l5 5-5 5',
+  tick: 'M12 3a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM8 12.5l2.7 2.7L16 9.5',
 };
 export const Icon = ({ name, size = 28, color = C.ink }: { name: keyof typeof PATHS; size?: number; color?: string }) => (
-  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><Path d={PATHS[name]} /></Svg>
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d={PATHS[name]} /></Svg>
 );
 
 export const NoteButton = ({ onPress }: { onPress: () => void }) => (
@@ -236,7 +265,7 @@ export const NoteButton = ({ onPress }: { onPress: () => void }) => (
 
 export const s = StyleSheet.create({
   round: { width: 48, height: 48, borderRadius: 24, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
-  card: { backgroundColor: C.card, borderRadius: 28, padding: 18, elevation: 2 },
+  card: { backgroundColor: C.card, borderRadius: 28, padding: 18, elevation: 1, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   btn: { minHeight: 52, borderRadius: 26, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   main: { backgroundColor: C.orange, borderColor: C.orange, minHeight: 58, borderRadius: 29 },
@@ -250,3 +279,59 @@ export const Fab = ({ label, onPress }: { label: string; onPress: () => void }) 
     <Icon name="plus" size={30} color="#FFFFFF" />
   </Pressable>
 );
+
+/** Warm yellow-to-cream wash behind the top of every page. */
+export function Backdrop() {
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 420 }}>
+      <Svg width="100%" height="100%" preserveAspectRatio="none">
+        <Defs>
+          <LinearGradient id="warm" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#FEB42F" />
+            <Stop offset="0.38" stopColor="#FFE9A6" />
+            <Stop offset="0.62" stopColor="#FFFDCD" />
+            <Stop offset="1" stopColor="#F6F5F1" />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#warm)" />
+      </Svg>
+    </View>
+  );
+}
+
+/** Floating round tab buttons: the open page is a black circle, the others white. */
+export function FloatNav({ items }: { items: { icon: keyof typeof PATHS; label: string; on?: boolean; big?: boolean; onPress: () => void }[] }) {
+  return (
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 14, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 10 }}>
+      {items.map((i) => {
+        const size = i.big ? 64 : 52;
+        const dark = i.on || i.big;
+        return (
+          <Press key={i.label} accessibilityRole="tab" accessibilityLabel={i.label} accessibilityState={{ selected: !!i.on }} onPress={i.onPress}
+            style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: dark ? C.ink : '#FFFFFF', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: dark ? 0.25 : 0.1, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 4 }}>
+            <Icon name={i.icon} size={i.big ? 28 : 22} color={dark ? '#FFFFFF' : C.ink} />
+          </Press>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Soft yellow-to-pink strip that holds the big number of a card. */
+export function WarmStrip({ children }: { children: ReactNode }) {
+  return (
+    <View style={{ borderRadius: 24, overflow: 'hidden', padding: 16, gap: 4 }}>
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" preserveAspectRatio="none">
+        <Defs>
+          <LinearGradient id="strip" x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor="#FFC24D" />
+            <Stop offset="0.6" stopColor="#FFB8A0" />
+            <Stop offset="1" stopColor="#F7C6E4" />
+          </LinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill="url(#strip)" />
+      </Svg>
+      {children}
+    </View>
+  );
+}

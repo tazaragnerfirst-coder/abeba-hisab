@@ -10,7 +10,7 @@ import { Slide } from '../slide';
 import { refreshAll } from '../account';
 import { getMeta, setMeta, useData } from '../db';
 import { fetchUpdate, restartIfReady } from '../update';
-import { C, DialogHost, Icon, T, ToastPill } from '../ui';
+import { Backdrop, C, DialogHost, FloatNav, T, ToastPill } from '../ui';
 import History from '../screens/History';
 import SaleView from '../screens/SaleView';
 import Manage, { Settings } from '../screens/Manage';
@@ -26,8 +26,8 @@ import { setScope } from '../db';
 const HOME: Route = { name: 'ownerHome' };
 const ROOTS = ['ownerHome', 'history', 'manage', 'ownerReports', 'settings'];
 const CHIPS = ['ownerHome', 'history', 'manage', 'ownerReports'];
-const TABS: [Route['name'], string, 'today' | 'history' | 'manage' | 'note' | 'coin'][] = [
-  ['ownerHome', 'Home', 'today'], ['history', 'Sales', 'history'], ['manage', 'Items', 'manage'], ['ownerReports', 'Reports', 'note'], ['settings', 'Settings', 'coin'],
+const TABS: [Route['name'], string, 'home' | 'clock' | 'grid' | 'doc' | 'cog'][] = [
+  ['ownerHome', 'Home', 'home'], ['history', 'Sales', 'clock'], ['manage', 'Items', 'grid'], ['ownerReports', 'Reports', 'doc'], ['settings', 'Settings', 'cog'],
 ];
 
 export default function OwnerApp() {
@@ -99,6 +99,7 @@ export default function OwnerApp() {
     <SafeAreaProvider>
       <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
         <StatusBar style="dark" />
+        <Backdrop />
         <DialogHost />
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
           {CHIPS.includes(route.name) && branches.length > 1 && (
@@ -110,16 +111,9 @@ export default function OwnerApp() {
               ))}
             </ScrollView>
           )}
-          <View style={{ flex: 1 }}><Slide key={`${stack.length}${route.name}`} dir={dir}>{screen()}</Slide></View>
+          <View style={{ flex: 1, paddingBottom: showTabs ? 84 : 0 }}><Slide key={`${stack.length}${route.name}`} dir={dir}>{screen()}</Slide></View>
           {showTabs && (
-            <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 6 }}>
-              {TABS.map(([name, label, icon]) => (
-                <Pressable key={name} accessibilityRole="tab" onPress={() => nav.go({ name } as Route)} style={{ flex: 1, alignItems: 'center', padding: 6 }}>
-                  <Icon name={icon} size={24} color={route.name === name ? C.orangeText : C.ink} />
-                  <T size={12} bold={route.name === name} color={route.name === name ? C.orangeText : C.muted}>{label}</T>
-                </Pressable>
-              ))}
-            </View>
+            <FloatNav items={TABS.map(([name, label, icon]) => ({ icon, label, on: route.name === name, onPress: () => nav.go({ name } as Route) }))} />
           )}
         </KeyboardAvoidingView>
         <ToastPill />

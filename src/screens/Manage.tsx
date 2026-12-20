@@ -12,7 +12,7 @@ import { cleanCode } from '../account-logic';
 import { cloudReady, pull, signedIn, sync } from '../sync';
 import { updateNow } from '../update';
 import { usePull } from '../Pull';
-import { Btn, C, Card, F, Row, T, confirm, num } from '../ui';
+import { Btn, C, Card, F, Icon, PATHS, Row, T, confirm, num } from '../ui';
 
 export function savedText() {
   const at = Number(getMeta('syncedAt'));
@@ -24,6 +24,8 @@ export function savedText() {
 }
 
 const savedState = (): ['ok' | 'warn', string] => { const t = savedText(); return [t.startsWith('Last saved') ? 'ok' : 'warn', t]; };
+
+const ICON: Record<string, keyof typeof PATHS> = { Flowers: 'sell', Pots: 'grid', Supplies: 'stockin', 'Shower prices': 'price', 'Stock count': 'count', 'Shop assets': 'doc', Damaged: 'warn', Settings: 'cog' };
 
 export default function Manage({ nav, owner }: { nav: Nav; owner?: boolean }) {
   useData();
@@ -48,7 +50,8 @@ export default function Manage({ nav, owner }: { nav: Nav; owner?: boolean }) {
           const count = kind ? items().filter((i) => i.kind === kind || (kind === 'extra' && i.kind === 'shower')).length : undefined;
           return (
             <Pressable key={title} accessibilityRole="button" onPress={() => to && nav.go(to)} style={{ width: '48%', flexGrow: 1 }}>
-              <Card style={{ gap: 4, minHeight: 92, justifyContent: 'space-between' }}>
+              <Card style={{ gap: 4, minHeight: 120, justifyContent: 'space-between' }}>
+                <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: C.tint, alignItems: 'center', justifyContent: 'center' }}><Icon name={ICON[title] ?? 'grid'} size={19} color={C.orangeText} /></View>
                 <T size={14} color={C.muted}>{title}</T>
                 {count !== undefined ? <T size={30} bold>{count}</T> : <T size={13} color={C.muted}>{sub}</T>}
               </Card>
@@ -83,8 +86,9 @@ export function Settings({ nav }: { nav: Nav }) {
   const owner = OWNER;
   const online = cloudReady && signedIn();
   const [state, text] = savedState();
-  const Line = ({ title, sub, right, onPress, red, last }: { title: string; sub?: string; right?: ReactNode; onPress?: () => void; red?: boolean; last?: boolean }) => (
+  const Line = ({ title, sub, right, onPress, red, last, icon }: { icon?: keyof typeof PATHS; title: string; sub?: string; right?: ReactNode; onPress?: () => void; red?: boolean; last?: boolean }) => (
     <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderBottomWidth: last ? 0 : 1, borderBottomColor: C.line }}>
+      {icon && <View style={{ width: 34, height: 34, borderRadius: 10, backgroundColor: red ? '#FBE4E2' : C.tint, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={19} color={red ? C.red : C.orangeText} /></View>}
       <View style={{ flex: 1 }}>
         <T bold color={red ? C.red : C.ink}>{title}</T>
         {!!sub && <T size={13} color={C.muted}>{sub}</T>}
@@ -99,7 +103,7 @@ export function Settings({ nav }: { nav: Nav }) {
     </View>
   );
   const NumBox = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
-    <TextInput accessibilityLabel="Number" keyboardType="number-pad" value={value} onChangeText={onChange} style={{ minWidth: 64, textAlign: 'center', backgroundColor: C.soft, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, paddingVertical: 8, paddingHorizontal: 12, fontSize: 18, color: C.ink, fontFamily: F.bold }} />
+    <TextInput accessibilityLabel="Number" keyboardType="number-pad" value={value} onChangeText={onChange} style={{ width: 72, flexGrow: 0, flexShrink: 0, textAlign: 'center', backgroundColor: C.soft, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, paddingVertical: 8, paddingHorizontal: 12, fontSize: 18, color: C.ink, fontFamily: F.bold }} />
   );
   const field = (label: string, v: string, set: (t: string) => void, extra?: object, hint?: string) => (
     <View style={{ paddingVertical: 10, paddingHorizontal: 16, gap: 4, borderBottomWidth: 1, borderBottomColor: C.line }}>
@@ -114,29 +118,29 @@ export function Settings({ nav }: { nav: Nav }) {
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Settings</T><Btn label="Back" onPress={nav.back} /></Row>
       <Group title="Shop">
         {signedIn() ? (<>
-          <Line title={getMeta('name') || (owner ? 'Owner' : 'Worker')} sub={owner ? 'Owner' : getMeta('branchName') || 'No branch'} />
-          <Line title="Shop code" sub={getMeta('shop') ?? ''} />
+          <Line icon="user" title={getMeta('name') || (owner ? 'Owner' : 'Worker')} sub={owner ? 'Owner' : getMeta('branchName') || 'No branch'} />
+          <Line icon="link" title="Shop code" sub={getMeta('shop') ?? ''} />
           <Line title={more ? 'Less' : 'More'} last={!more} onPress={() => setMore(!more)} right={<T color={C.muted}>{more ? '˄' : '˅'}</T>} />
-          {more && <Line title="Disconnect from shop" red last onPress={() => confirm(pendingCount() > 0 ? `${pendingCount()} changes are not saved online yet. Tap "Save online now" first. Disconnect anyway?` : 'Disconnect? Data on this phone stays.', () => { signOut(); redraw((n) => n + 1); })} />}
+          {more && <Line icon="link" title="Disconnect from shop" red last onPress={() => confirm(pendingCount() > 0 ? `${pendingCount()} changes are not saved online yet. Tap "Save online now" first. Disconnect anyway?` : 'Disconnect? Data on this phone stays.', () => { signOut(); redraw((n) => n + 1); })} />}
         </>) : (<>
           {field(owner ? 'Shop code (leave empty for a new shop)' : 'Shop code', code, (t) => setCode(cleanCode(t)), { letterSpacing: 4, fontFamily: F.bold }, owner ? 'Empty = new shop' : 'AB7K29')}
           {field(owner ? 'Your name (optional)' : 'Your name', who, setWho)}
           {!owner && field('Branch name', place, setPlace)}
-          <Line title="Connect" sub={message || (owner && !code ? 'First owner phone: makes your shop and its code. Second owner: type the same code.' : ready ? undefined : 'Without a connection, everything is kept on this phone only')} onPress={ready ? connect : undefined} right={<T bold color={ready ? C.orangeText : C.muted}>›</T>} last />
+          <Line icon="link" title="Connect" sub={message || (owner && !code ? 'First owner phone: makes your shop and its code. Second owner: type the same code.' : ready ? undefined : 'Without a connection, everything is kept on this phone only')} onPress={ready ? connect : undefined} right={<T bold color={ready ? C.orangeText : C.muted}>›</T>} last />
         </>)}
       </Group>
       <Group title="Prices">
-        <Line title="Asking price: add" sub="On top of the item price" right={<NumBox value={markup} onChange={setMarkup} />} />
-        <Line title="Warn when left" sub="Low stock mark appears at this number" right={<NumBox value={lowAt} onChange={setLowAt} />} last />
+        <Line icon="price" title="Asking price: add" sub="On top of the item price" right={<NumBox value={markup} onChange={setMarkup} />} />
+        <Line icon="low" title="Warn when left" sub="Low stock mark appears at this number" right={<NumBox value={lowAt} onChange={setLowAt} />} last />
       </Group>
       {changed && <Btn kind="main" label="Save changes" onPress={() => { put('settings', { id: 'main', markup: num(markup), lowAt: num(lowAt) }); sync(); nav.back(); }} />}
       <Group title="Online backup">
-        <Line title={text} sub={message || undefined} right={<View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: state === 'ok' ? '#1E7A4C' : C.orange }} />} last={!online} />
-        {online && <Line title="Save online now" onPress={() => run(sync, 'Saved')} right={<T color={C.muted}>›</T>} />}
-        {online && <Line title="Get the latest from the shop" onPress={() => run(pull, 'Done')} right={<T color={C.muted}>›</T>} last />}
+        <Line icon="cloud" title={text} sub={message || undefined} right={<View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: state === 'ok' ? '#1E7A4C' : C.orange }} />} last={!online} />
+        {online && <Line icon="cloud" title="Save online now" onPress={() => run(sync, 'Saved')} right={<T color={C.muted}>›</T>} />}
+        {online && <Line icon="change" title="Get the latest from the shop" onPress={() => run(pull, 'Done')} right={<T color={C.muted}>›</T>} last />}
       </Group>
       <Group title="App">
-        <Line title="Version" sub={note || (Updates.createdAt ? `From ${dateText(Updates.createdAt.getTime())}, ${timeText(Updates.createdAt.getTime())}` : `Version ${app.expo.version}`)}
+        <Line icon="app" title="Version" sub={note || (Updates.createdAt ? `From ${dateText(Updates.createdAt.getTime())}, ${timeText(Updates.createdAt.getTime())}` : `Version ${app.expo.version}`)}
           right={<T bold color={isUpdatePending ? C.orangeText : C.muted}>{isUpdatePending ? 'Restart now' : 'Check ›'}</T>}
           onPress={() => { setNote('Checking...'); updateNow(isUpdatePending).then(setNote, (e) => setNote(e instanceof Error ? `Could not update: ${e.message}` : 'Could not update')); }} />
       </Group>
