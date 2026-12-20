@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, View } from 'react-native';
 import { items, newId, saveSale, settings, useData } from '../db';
+import DayStrip from '../DayStrip';
 import { SlideButton } from '../slide';
-import { Sale, askPrice, cashOptions, dayAt, lineOf, shortDay, totals } from '../logic';
+import { Sale, askPrice, cashOptions, dayAt, lineOf, totals } from '../logic';
 import { Cart, Nav } from '../nav';
 import { Btn, C, Card, Field, Num, Round, Row, Sheet, T, confirm, money, num } from '../ui';
 import { sync } from '../sync';
@@ -30,7 +31,6 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
     return note ? { ...x, note } : x;
   });
   // which day the sale belongs to: today, or a day in the past (same clock time as now)
-  const [when, setWhen] = useState(false);
   const [ago, setAgo] = useState(0);
   const past = ago > 0 ? dayAt(ago) : null;
   const missing = lines.some((l) => !l.min);
@@ -81,19 +81,7 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
       <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Charge</T><Btn label="Back" onPress={nav.back} /></Row>
       {bill.length > 0 && <Row><Field label={way === 'credit' ? 'Who is it? (needed for credit)' : 'Who is it? (optional)'} placeholder="Red shirt" value={tag} onChangeText={(v) => cart.setTag(id, v)} maxLength={30} /></Row>}
-      <Pressable accessibilityRole="button" onPress={() => setWhen(!when)}>
-        <Card style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 }}>
-          <T color={C.muted}>When</T>
-          <T bold>{ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : shortDay(dayAt(ago))} ✎</T>
-        </Card>
-      </Pressable>
-      {when && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
-          {Array.from({ length: 14 }, (_, d) => (
-            <Btn key={d} kind={ago === d ? 'on' : 'plain'} label={d === 0 ? 'Today' : d === 1 ? 'Yesterday' : shortDay(dayAt(d))} onPress={() => { setAgo(d); setWhen(false); }} style={{ paddingHorizontal: 18 }} />
-          ))}
-        </ScrollView>
-      )}
+      <DayStrip ago={ago} onPick={setAgo} />
       <Card style={{ paddingVertical: 10, paddingHorizontal: 14, gap: 8 }}>
         {bill.map((l, n) => (
           <View key={l.itemId}>
