@@ -11,7 +11,7 @@ import { Nav } from '../nav';
 import { Cut, Entry, Paper } from '../receipt';
 import { dayReport, lowStock, share, sms } from '../report';
 import { sync } from '../sync';
-import { Btn, C, Card, Field, Icon, NoteButton, Num, Row, T, WarmStrip, confirm, money, num } from '../ui';
+import { Btn, C, Card, Field, Icon, NoteButton, Num, Row, T, confirm, money, num } from '../ui';
 
 export default function Today({ nav }: { nav: Nav }) {
   useData();
@@ -33,8 +33,8 @@ export default function Today({ nav }: { nav: Nav }) {
   const quick = [
     ['send', 'Report', () => share(dayReport())],
     ['sms', 'SMS', () => sms(dayReport())],
-    ['clock', 'History', () => nav.go({ name: 'history' })],
-    ['change', 'Change', () => setFloat(float === null ? String(s.float) : null)],
+    ['history', 'History', () => nav.go({ name: 'history' })],
+    ['coin', 'Change', () => setFloat(float === null ? String(s.float) : null)],
   ] as const;
 
   return (
@@ -47,17 +47,15 @@ export default function Today({ nav }: { nav: Nav }) {
       <SyncStrip />
       {open > 0 && <Btn label={`${open} bill(s) not charged yet`} onPress={nav.home} />}
 
-      <Card style={{ padding: 10, paddingBottom: 16 }}>
-        <WarmStrip>
-          <T size={14} bold>Cash you should have</T>
-          <T size={42} bold><Num value={s.cash} size={42} bold /> <T size={18}>birr</T></T>
-          {s.float > 0 && <T size={13} color="#4A3A10">Starting change {money(s.float)}</T>}
-        </WarmStrip>
+      <Card>
+        <T size={14}>Cash you should have</T>
+        <T size={42} bold><Num value={s.cash} size={42} bold /> <T size={18}>birr</T></T>
+        {s.float > 0 && <T size={13} color={C.muted}>Starting change {money(s.float)}</T>}
         {s.total > 0 && (() => {
           const bank = s.bank, tele = s.telebirr, cash = Math.max(0, s.total - bank - tele);
           const part = [['Cash', cash, C.orange], ['Bank', bank, '#2E9E8F'], ['Telebirr', tele, '#7B6FD0']] as const;
           return (
-            <View style={{ gap: 6, marginTop: 12, paddingHorizontal: 8 }}>
+            <View style={{ gap: 6, marginTop: 10 }}>
               <View style={{ flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', backgroundColor: '#E4E4E9' }}>
                 {part.map(([k, v, c]) => v > 0 ? <View key={k} style={{ flex: v, backgroundColor: c }} /> : null)}
               </View>
@@ -67,10 +65,10 @@ export default function Today({ nav }: { nav: Nav }) {
             </View>
           );
         })()}
-        <Row style={{ justifyContent: 'space-between', marginTop: 14, paddingHorizontal: 8 }}>
+        <Row style={{ justifyContent: 'space-between', marginTop: 12 }}>
           {quick.map(([icon, label, press]) => (
             <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={press} style={({ pressed }) => [{ alignItems: 'center', gap: 6, minWidth: 56 }, pressed && { opacity: 0.5 }]}>
-              <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.soft, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={22} /></View>
+              <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={22} /></View>
               <T size={12}>{label}</T>
             </Pressable>
           ))}
@@ -138,8 +136,8 @@ export default function Today({ nav }: { nav: Nav }) {
         {recent.map((x) => (
           <Pressable key={x.id} accessibilityRole="button" onPress={() => nav.go({ name: 'saleView', id: x.id })}>
             <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 14 }}>
-              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.tint, alignItems: 'center', justifyContent: 'center' }}>
-                {x.cancelledAt ? <Icon name="warn" size={20} color={C.red} /> : <Icon name={x.method === 'bank' ? 'bank' : x.method === 'telebirr' ? 'phone' : 'cash'} size={20} color={C.orangeText} />}
+              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
+                {x.cancelledAt ? <T color={C.red}>✕</T> : <Icon name="check" size={20} color={C.orangeText} />}
               </View>
               <View style={{ flex: 1 }}>
                 <T bold lines={1}>{describe(x.lines)}</T>
