@@ -41,7 +41,7 @@ export default function Manage({ nav, owner }: { nav: Nav; owner?: boolean }) {
   const links = owner ? rows.filter(([t]) => !['Settings', 'Shower prices', 'Stock count', 'Damaged', 'Shop assets'].includes(t)) : rows;
   return (
     <ScrollView refreshControl={usePull()} contentContainerStyle={{ padding: 20, gap: 14 }}>
-      <T size={26} bold>{owner ? 'Items' : 'Manage'}</T>
+      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>{owner ? 'Items' : 'Manage'}</T><Btn label="Back" onPress={nav.back} /></Row>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {links.map(([title, sub, to]) => {
           const kind = to && to.name === 'list' ? to.kind : undefined;

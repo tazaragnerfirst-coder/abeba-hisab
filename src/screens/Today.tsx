@@ -6,12 +6,14 @@ import { Pressable, ScrollView, View } from 'react-native';
 import Calculator from '../calculator';
 import { all, floatFor, getMeta, givenDays, put, useData } from '../db';
 import DayGive from '../DayGive';
-import { addPayment, cashByDay, changeOf, dateText, dayKey, describe, figures, howPaid, owed as owing, summary, timeText, toGive } from '../logic';
+import { addPayment, cashByDay, change, changeOf, dateText, dayAt, dayKey, describe, figures, howPaid, owed as owing, summary, timeText, toGive } from '../logic';
 import { Nav } from '../nav';
 import { Cut, Entry, Paper } from '../receipt';
-import { dayReport, lowStock, share, sms } from '../report';
+import { dayReport, handover, lowStock, share, sms } from '../report';
 import { sync } from '../sync';
-import { Btn, C, Card, Field, Icon, NoteButton, Num, Row, T, confirm, money, num } from '../ui';
+import { Btn, C, Card, Field, Icon, Row, T, confirm, money, num } from '../ui';
+import { usePill } from '../status';
+import { Band, ChartCard, Chip, DropMenu, ItemsBlock, Sheet2, StatusPill, Tile, W, WalletTop } from '../wallet';
 
 export default function Today({ nav }: { nav: Nav }) {
   useData();
@@ -30,50 +32,40 @@ export default function Today({ nav }: { nav: Nav }) {
   let open = 0;
   try { open = JSON.parse(getMeta('bills') ?? '').list.length; } catch { /* none yet */ }
 
-  const quick = [
-    ['send', 'Report', () => share(dayReport())],
-    ['sms', 'SMS', () => sms(dayReport())],
-    ['history', 'History', () => nav.go({ name: 'history' })],
-    ['coin', 'Change', () => setFloat(float === null ? String(s.float) : null)],
-  ] as const;
+  const [menu, setMenu] = useState(false);
+  const pill = usePill();
+  const name = getMeta('name');
+  const before = summary(sales, dayKey(dayAt(1, now)), 0).total;
+  let run = 0;
+  const line = sales.filter((x) => !x.cancelledAt && dayKey(x.at) === key).sort((x, y) => x.at - y.at).map((x) => (run += x.agreed));
+  const tiles: Tile[] = [
+    { key: 'notes', label: 'Notes', icon: 'note', bg: '#F7E2A6', fg: '#4A3500', onPress: () => nav.go({ name: 'notes' }) },
+    { key: 'calc', label: 'Calculator', icon: 'calc', bg: '#E4E0F2', fg: '#2A2540', wrap: (make) => <Calculator trigger={(show) => make(show)} /> },
+    { key: 'manage', label: 'Manage', icon: 'sliders', bg: '#CFE0F0', fg: '#1B2F44', onPress: () => nav.go({ name: 'manage' }) },
+    { key: 'count', label: 'Count', icon: 'count', bg: '#DCEBD0', fg: '#1F3A12', onPress: () => nav.go({ name: 'count', tab: 'flower' }) },
+    { key: 'damaged', label: 'Damaged', icon: 'warn', bg: '#FBE4E2', fg: '#B3261E', onPress: () => nav.go({ name: 'damaged' }) },
+    { key: 'report', label: 'Report', icon: 'send', bg: '#D3E9EC', fg: '#12363B', onPress: () => share(dayReport()) },
+    { key: 'sms', label: 'SMS', icon: 'sms', bg: '#F3C9D0', fg: '#3A1F26', onPress: () => sms(dayReport()) },
+    { key: 'change', label: 'Change', icon: 'coin', bg: '#FBE3C2', fg: '#6B3A00', onPress: () => setFloat(float === null ? String(s.float) : null) },
+  ];
 
   return (
-    <ScrollView refreshControl={usePull()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 14 }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <View><T size={14} color={C.muted}>{dateText(now)}</T><T size={26} bold>Today</T></View>
-        <Row><Calculator /><NoteButton onPress={() => nav.go({ name: 'notes' })} /></Row>
-      </Row>
-      <ClockWarning />
-      <SyncStrip />
-      {open > 0 && <Btn label={`${open} bill(s) not charged yet`} onPress={nav.home} />}
-
-      <Card>
-        <T size={14}>Cash you should have</T>
-        <T size={42} bold><Num value={s.cash} size={42} bold /> <T size={18}>birr</T></T>
-        {s.float > 0 && <T size={13} color={C.muted}>Starting change {money(s.float)}</T>}
-        {s.total > 0 && (() => {
-          const bank = s.bank, tele = s.telebirr, cash = Math.max(0, s.total - bank - tele);
-          const part = [['Cash', cash, C.orange], ['Bank', bank, '#2E9E8F'], ['Telebirr', tele, '#7B6FD0']] as const;
-          return (
-            <View style={{ gap: 6, marginTop: 10 }}>
-              <View style={{ flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', backgroundColor: '#E4E4E9' }}>
-                {part.map(([k, v, c]) => v > 0 ? <View key={k} style={{ flex: v, backgroundColor: c }} /> : null)}
-              </View>
-              <Row style={{ flexWrap: 'wrap', columnGap: 14 }}>
-                {part.map(([k, v, c]) => v > 0 ? <Row key={k} style={{ gap: 5 }}><View style={{ width: 9, height: 9, borderRadius: 3, backgroundColor: c }} /><T size={12} color={C.muted}>{k} {money(v)}</T></Row> : null)}
-              </Row>
-            </View>
-          );
-        })()}
-        <Row style={{ justifyContent: 'space-between', marginTop: 12 }}>
-          {quick.map(([icon, label, press]) => (
-            <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} onPress={press} style={({ pressed }) => [{ alignItems: 'center', gap: 6, minWidth: 56 }, pressed && { opacity: 0.5 }]}>
-              <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' }}><Icon name={icon} size={22} /></View>
-              <T size={12}>{label}</T>
-            </Pressable>
-          ))}
-        </Row>
-      </Card>
+    <ScrollView style={{ backgroundColor: W.dark }} refreshControl={usePull()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
+      <WalletTop
+        hello={`Hi ${name || 'there'}!`} line="Here is today's cash you should have" amount={s.cash} menu={() => setMenu(true)}
+        pill={pill.mode ? <StatusPill mode={pill.mode} onPress={pill.press} /> : null}
+        chips={<>
+          <Chip><View style={{ width: 20, height: 20, borderRadius: 6, backgroundColor: W.dark, alignItems: 'center', justifyContent: 'center' }}><T size={11} bold color="#FFFFFF">Br</T></View><T size={13} bold color={W.soft}>ETB</T></Chip>
+          {s.float > 0 && <Chip><T size={13} bold color={W.soft} style={{ marginLeft: 6 }}>Change {money(s.float)}</T></Chip>}
+        </>}
+      />
+      <Band left={{ label: 'Handover', icon: 'up', onPress: () => share(handover()) }} mid={{ label: 'New sale', icon: 'plus', onPress: () => nav.go({ name: 'sale' }) }} right={{ label: 'History', icon: 'clock', onPress: () => nav.go({ name: 'history' }) }} />
+      <DropMenu visible={menu} close={() => setMenu(false)} rows={[{ key: 'settings', title: 'Settings', sub: 'Shop, backup, alerts', icon: 'gear', onPress: () => nav.go({ name: 'settings' }) }]} />
+      <Sheet2>
+        <ItemsBlock tiles={tiles} side={(w) => <ChartCard width={w} title="Today's Sales" sub={`${s.count} sale${s.count === 1 ? '' : 's'} today`} big={money(s.total)} pct={before > 0 ? change(s.total, before) : null} values={line} />} />
+        <ClockWarning />
+        <SyncStrip issuesOnly />
+        {open > 0 && <Btn label={`${open} bill(s) not charged yet`} onPress={() => nav.go({ name: 'sale' })} />}
       {float !== null && (
         <Row style={{ alignItems: 'flex-end' }}>
           <Field label="Starting change" keyboardType="number-pad" value={float} onChangeText={setFloat} autoFocus />
@@ -153,6 +145,7 @@ export default function Today({ nav }: { nav: Nav }) {
           <T size={13} color="#7A4300">Running low: {low.map((i) => `${i.name} (${i.qty})`).join(', ')}</T>
         </View>
       )}
+      </Sheet2>
     </ScrollView>
   );
 }

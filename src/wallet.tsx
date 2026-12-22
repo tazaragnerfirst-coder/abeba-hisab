@@ -1,0 +1,274 @@
+import { ReactNode, useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Modal, Pressable, StyleProp, View, ViewStyle, useWindowDimensions } from 'react-native';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getMeta } from './db';
+import { T } from './ui';
+
+/** Colours of the wallet-style home pages (worker Today, owner Home). */
+export const W = { dark: '#0E0E11', lilac: '#D3D0E5', chip: '#E9E6F3', soft: '#57537A', band: '#4A4A52', sheet: '#E3E3E6', tile: '#F6F6F7', row: '#F6F6F7', shade: '#CFCFD3', mute: '#6A6A72' };
+
+type Def = { d: string[]; c?: [number, number, number][]; r?: [number, number, number, number, number][] };
+const ICONS: Record<string, Def> = {
+  burger: { d: ['M4 7h16M4 12h16M4 17h16'] },
+  eye: { d: ['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z'], c: [[12, 12, 3]] },
+  eyeOff: { d: ['M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a9.700 9.700 0 0 0 4.400-1M9.900 9.900a3 3 0 0 0 4.200 4.200'] },
+  right: { d: ['M9 6l6 6-6 6'] },
+  left: { d: ['M15 6l-6 6 6 6'] },
+  down: { d: ['M6 9l6 6 6-6'] },
+  plus: { d: ['M12 5v14M5 12h14'] },
+  clock: { d: ['M12 7v5l3.200 2'], c: [[12, 12, 9.5]] },
+  up: { d: ['M12 16.500V8M8.500 11.500L12 8l3.500 3.500'], c: [[12, 12, 9.5]] },
+  bars: { d: ['M5 20V11M12 20V5M19 20v-7'] },
+  store: { d: ['M4 10l1.500-5h13L20 10M4 10v9h16v-9M4 10c0 2 3 2 4 0 1 2 3 2 4 0 1 2 3 2 4 0 1 2 4 2 4 0'] },
+  note: { d: ['M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5'] },
+  calc: { d: ['M8.500 7.500h7M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01'], r: [[5, 3, 14, 18, 2.5]] },
+  sliders: { d: ['M4 7h10M18 7h2M4 17h2M10 17h10'], c: [[16, 7, 2], [8, 17, 2]] },
+  count: { d: ['M9 9.500l1.500 1.500L14 8M9 15h6'], r: [[5, 4, 14, 17, 2.5]] },
+  warn: { d: ['M12 3l9.500 16.500h-19zM12 10v4.500M12 17.500h.01'] },
+  send: { d: ['M4 12l16-8-6 16-3-6z'] },
+  sms: { d: ['M4 5h16v11H9l-5 4z'] },
+  coin: { d: ['M12 8v8M8 12h8'], c: [[12, 12, 8]] },
+  gear: { d: ['M12.220 2h-.440a2 2 0 0 0-2 2v.180a2 2 0 0 1-1 1.730l-.430.250a2 2 0 0 1-2 0l-.150-.080a2 2 0 0 0-2.730.730l-.220.380a2 2 0 0 0 .730 2.730l.150.100a2 2 0 0 1 1 1.720v.510a2 2 0 0 1-1 1.740l-.150.090a2 2 0 0 0-.730 2.730l.220.380a2 2 0 0 0 2.730.730l.150-.080a2 2 0 0 1 2 0l.430.250a2 2 0 0 1 1 1.730V20a2 2 0 0 0 2 2h.440a2 2 0 0 0 2-2v-.180a2 2 0 0 1 1-1.730l.430-.250a2 2 0 0 1 2 0l.150.080a2 2 0 0 0 2.730-.730l.220-.390a2 2 0 0 0-.730-2.730l-.150-.080a2 2 0 0 1-1-1.740v-.500a2 2 0 0 1 1-1.740l.150-.090a2 2 0 0 0 .730-2.730l-.220-.380a2 2 0 0 0-2.730-.730l-.150.080a2 2 0 0 1-2 0l-.430-.250a2 2 0 0 1-1-1.730V4a2 2 0 0 0-2-2z'], c: [[12, 12, 3]] },
+  check: { d: ['M5 12.500l4.500 4.500L19 7.500'] },
+  download: { d: ['M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14'] },
+};
+export function Ico({ name, size = 22, color = W.dark, sw = 1.8 }: { name: keyof typeof ICONS | string; size?: number; color?: string; sw?: number }) {
+  const i = ICONS[name];
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round">
+      {i.d.map((d, k) => <Path key={k} d={d} />)}
+      {i.c?.map(([cx, cy, r], k) => <Circle key={k} cx={cx} cy={cy} r={r} />)}
+      {i.r?.map(([x, y, w, h, rx], k) => <Rect key={k} x={x} y={y} width={w} height={h} rx={rx} />)}
+    </Svg>
+  );
+}
+
+export type PillMode = 'loading' | 'upload' | 'update' | 'check' | 'synced';
+/** The pill in the notch: what the app is doing right now. */
+export function StatusPill({ mode, onPress }: { mode: PillMode; onPress?: () => void }) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (mode !== 'loading' && mode !== 'upload') return;
+    const id = setInterval(() => setStep((n) => n + 1), 450);
+    return () => clearInterval(id);
+  }, [mode]);
+  const base: ViewStyle = { width: 96, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, overflow: 'hidden' };
+  const label: Record<PillMode, string> = { loading: 'Loading', upload: 'Uploading', update: 'Update available. Tap to install', check: 'Data waiting. Tap to save online', synced: 'All saved online. Tap to check again' };
+  let body: ReactNode;
+  if (mode === 'loading') {
+    body = (
+      <View style={[base, { backgroundColor: '#3B7BF0' }]}>
+        <T size={13} bold color="#FFFFFF">Loading</T>
+        <View style={{ flexDirection: 'row', gap: 3 }}>{[0, 1, 2].map((k) => <View key={k} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#FFFFFF', opacity: step % 3 === k ? 1 : 0.35 }} />)}</View>
+      </View>
+    );
+  } else if (mode === 'upload') {
+    const filled = (step % 5) + 1;
+    body = (
+      <View style={[base, { backgroundColor: '#E9E9EF', gap: 0, alignItems: 'stretch' }]}>
+        {[0, 1, 2, 3, 4].map((k) => <View key={k} style={{ flex: 1, backgroundColor: k < filled ? '#F59E3F' : 'transparent', borderLeftWidth: k ? 1 : 0, borderLeftColor: '#B9B9C2' }} />)}
+      </View>
+    );
+  } else if (mode === 'update') {
+    body = <View style={[base, { backgroundColor: '#7B61E6' }]}><Ico name="download" size={15} color="#FFFFFF" sw={2.4} /><T size={13} bold color="#FFFFFF">Update</T></View>;
+  } else if (mode === 'check') {
+    body = <View style={[base, { backgroundColor: '#2E9E6B' }]}><Ico name="check" size={15} color="#FFFFFF" sw={2.6} /><T size={13} bold color="#FFFFFF">Check</T></View>;
+  } else {
+    body = <View style={[base, { backgroundColor: '#1E2B24' }]}><Ico name="check" size={14} color="#7FD3A6" sw={2.6} /><T size={12} bold color="#7FD3A6">Synced</T></View>;
+  }
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label[mode]} disabled={!onPress || mode === 'loading' || mode === 'upload'} onPress={onPress}>{body}</Pressable>
+  );
+}
+
+/** Masked shop code with an eye to show it. */
+function CodeRow() {
+  const [show, setShow] = useState(false);
+  const code = getMeta('shop');
+  if (!code) return null;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={show ? 'Hide shop code' : 'Show shop code'} onPress={() => setShow(!show)} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 7, height: 26, paddingHorizontal: 10 }}>
+      <T size={12} bold color={W.soft} style={{ letterSpacing: 2 }}>{show ? code : `••••${code.slice(-3)}`}</T>
+      <Ico name={show ? 'eyeOff' : 'eye'} size={16} color={W.soft} sw={2} />
+    </Pressable>
+  );
+}
+
+/** Lilac top: greeting, burger, shop code, chips, the big number, and the status pill hanging from its edge. */
+export function WalletTop({ hello, line, amount, chips, menu, pill }: { hello: string; line: string; amount: number; chips: ReactNode; menu: () => void; pill: ReactNode }) {
+  const top = useSafeAreaInsets().top;
+  const { width } = useWindowDimensions();
+  const text = String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const size = text.length > 9 ? 40 : text.length > 7 ? 48 : 60;
+  return (
+    <View>
+      <View style={{ backgroundColor: W.lilac, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, paddingTop: top + 20, paddingBottom: 38, paddingHorizontal: 24 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <View style={{ width: Math.min(230, width - 120) }}>
+            <T size={16} color={W.soft} bold><T size={16} bold color={W.dark}>{hello}</T> {line}</T>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Menu" onPress={menu} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: W.chip, alignItems: 'center', justifyContent: 'center' }}>
+            <Ico name="burger" size={24} sw={2} />
+          </Pressable>
+        </View>
+        <View style={{ alignItems: 'flex-end', marginRight: -10, marginTop: 4 }}><CodeRow /></View>
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 4 }}>{chips}</View>
+        <T size={size} bold style={{ textAlign: 'center', marginTop: 6, letterSpacing: -3, includeFontPadding: false }} lines={1}>{text}</T>
+        <View style={{ position: 'absolute', left: '50%', marginLeft: -52, bottom: 0, width: 104, height: 24, backgroundColor: W.dark, borderTopLeftRadius: 16, borderTopRightRadius: 16 }} />
+      </View>
+      <View style={{ alignItems: 'center', height: 28, marginTop: -14, zIndex: 5, elevation: 5 }}>{pill}</View>
+    </View>
+  );
+}
+
+/** Pill used for chips under the amount. */
+export const Chip = ({ children, onPress }: { children: ReactNode; onPress?: () => void }) => (
+  <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: W.chip, borderRadius: 9, paddingVertical: 3, paddingLeft: 4, paddingRight: 9 }}>{children}</Pressable>
+);
+
+/** The black band under the header: three big buttons, the middle one a lilac square. */
+export function Band({ left, mid, right }: { left: { label: string; icon: string; badge?: number; onPress: () => void }; mid: { label: string; icon: string; onPress: () => void }; right: { label: string; icon: string; onPress: () => void } }) {
+  const big = (b: { label: string; icon: string; badge?: number; onPress: () => void }) => (
+    <Pressable key={b.label} accessibilityRole="button" onPress={b.onPress} style={({ pressed }) => [{ flex: 1, height: 54, borderRadius: 18, backgroundColor: W.band, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }, pressed && { opacity: 0.7 }]}>
+      <Ico name={b.icon} color="#FFFFFF" size={22} />
+      <T size={16} bold color="#FFFFFF">{b.label}</T>
+      {!!b.badge && <View style={{ position: 'absolute', right: -4, top: -6, minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: '#E5484D', borderWidth: 2, borderColor: W.dark, alignItems: 'center', justifyContent: 'center' }}><T size={12} bold color="#FFFFFF">{b.badge}</T></View>}
+    </Pressable>
+  );
+  return (
+    <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24 }}>
+      {big(left)}
+      <Pressable accessibilityRole="button" accessibilityLabel={mid.label} onPress={mid.onPress} style={({ pressed }) => [{ width: 54, height: 54, borderRadius: 18, backgroundColor: W.lilac, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.7 }]}>
+        <Ico name={mid.icon} size={26} sw={2.6} />
+      </Pressable>
+      {big(right)}
+    </View>
+  );
+}
+
+/** Grey sheet that carries the rest of the page. */
+export function Sheet2({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const bottom = useSafeAreaInsets().bottom;
+  return (
+    <View style={[{ backgroundColor: W.sheet, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingTop: 36, paddingHorizontal: 16, paddingBottom: bottom + 24, gap: 14, minHeight: 420 }, style]}>
+      <View style={{ position: 'absolute', top: 0, left: '50%', marginLeft: -34, width: 68, height: 13, backgroundColor: W.dark, borderBottomLeftRadius: 12, borderBottomRightRadius: 12, alignItems: 'center' }}>
+        <View style={{ marginTop: 4, width: 28, height: 3, borderRadius: 2, backgroundColor: '#8A8A90' }} />
+      </View>
+      {children}
+    </View>
+  );
+}
+
+export type Tile = { key: string; label: string; icon: string; bg: string; fg: string; onPress?: () => void; wrap?: (make: (onPress?: () => void) => ReactNode) => ReactNode };
+const TILE_H = 73;
+/** "Items": a few tiles next to the chart; the arrow slides the block wider and pushes the chart out of the way. */
+export function ItemsBlock({ tiles, side }: { tiles: Tile[]; side: (width: number) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const { width } = useWindowDimensions();
+  const full = width - 32;
+  const narrow = 152;
+  const p = useRef(new Animated.Value(0)).current;
+  useEffect(() => { Animated.timing(p, { toValue: open ? 1 : 0, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [open]);
+  const blockW = p.interpolate({ inputRange: [0, 1], outputRange: [narrow, full] });
+  const colW = open ? (full - 3 * 6) / 4 : 73;
+  const shown = open ? tiles : tiles.slice(0, 3);
+  const arrow = (
+    <Pressable key="toggle" accessibilityRole="button" accessibilityLabel={open ? 'Show fewer' : 'Show all items menu'} accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ width: colW, height: TILE_H, borderRadius: 20, backgroundColor: W.tile, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: W.sheet, alignItems: 'center', justifyContent: 'center' }}><Ico name={open ? 'left' : 'right'} size={22} sw={2.6} /></View>
+    </Pressable>
+  );
+  const tileView = (t: Tile) => {
+    const make = (onPress?: () => void) => (
+      <Pressable key={t.key} accessibilityRole="button" accessibilityLabel={t.label} onPress={onPress} style={({ pressed }) => [{ width: colW, height: TILE_H, borderRadius: 20, backgroundColor: W.tile, alignItems: 'center', justifyContent: 'center', gap: 4 }, pressed && { opacity: 0.6 }]}>
+        <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}><Ico name={t.icon} size={22} color={t.fg} /></View>
+        <T size={10} bold lines={1}>{t.label}</T>
+      </Pressable>
+    );
+    return t.wrap ? <View key={t.key}>{t.wrap(make)}</View> : make(t.onPress);
+  };
+  return (
+    <View style={{ width: full, overflow: 'hidden' }}>
+      <View style={{ flexDirection: 'row', gap: 10, width: full * 3, alignItems: 'flex-start' }}>
+        <Animated.View style={{ width: blockW }}>
+          <T size={14} bold style={{ marginLeft: 2, marginBottom: 9 }}>Items</T>
+          <View style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, !open && { height: 2 * TILE_H + 6, overflow: 'hidden' }]}>
+            {shown.map(tileView)}
+            {arrow}
+          </View>
+        </Animated.View>
+        <View style={{ width: full - narrow - 10 }}>{side(full - narrow - 10)}</View>
+      </View>
+    </View>
+  );
+}
+
+/** Small line chart with a soft green fill. */
+export function Spark({ values, width, height = 62 }: { values: number[]; width: number; height?: number }) {
+  const v = values.length > 1 ? values : [0, 0];
+  const max = Math.max(1, ...v), min = Math.min(0, ...v);
+  const pts = v.map((y, i) => [(i / (v.length - 1)) * width, height - 4 - ((y - min) / (max - min || 1)) * (height - 8)] as const);
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  return (
+    <Svg width={width} height={height}>
+      <Defs><LinearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#6FA23A" stopOpacity={0.38} /><Stop offset="1" stopColor="#6FA23A" stopOpacity={0} /></LinearGradient></Defs>
+      <Path d={`${line} L${width} ${height} L0 ${height}Z`} fill="url(#sg)" />
+      <Path d={line} fill="none" stroke="#5F8F2F" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+/** White card on the sheet that holds the chart. */
+export function ChartCard({ title, sub, big, pct, values, width }: { title: string; sub: string; big: string; pct: number | null; values: number[]; width: number }) {
+  return (
+    <View style={{ width }}>
+      <T size={14} bold style={{ marginLeft: 2, marginBottom: 9 }}>{title}</T>
+      <View style={{ height: 2 * TILE_H + 6, backgroundColor: W.tile, borderRadius: 20, padding: 12, overflow: 'hidden' }}>
+        <T size={12} color={W.mute} lines={1}>{sub}</T>
+        <View style={{ marginTop: 6, marginHorizontal: -12 }}><Spark values={values} width={width} height={56} /></View>
+        <View style={{ position: 'absolute', left: 12, right: 10, bottom: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <T size={17} bold>{big}</T>
+          {pct !== null && <View style={{ backgroundColor: pct >= 0 ? '#4F7F20' : '#B3261E', borderRadius: 11, paddingVertical: 4, paddingHorizontal: 7 }}><T size={10} bold color="#FFFFFF">{pct >= 0 ? '+' : '−'}{Math.abs(pct)}%</T></View>}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** Small drop-down near the top right (burger menu, branch picker). */
+export function DropMenu({ visible, close, rows, right = true }: { visible: boolean; close: () => void; rows: { key: string; title: string; sub?: string; icon?: string; on?: boolean; onPress: () => void }[]; right?: boolean }) {
+  const top = useSafeAreaInsets().top;
+  return (
+    <Modal transparent visible={visible} animationType="fade" onRequestClose={close}>
+      <Pressable accessibilityLabel="Close menu" style={{ flex: 1, backgroundColor: 'rgba(14,14,17,0.4)' }} onPress={close}>
+        <View accessibilityRole="menu" style={{ position: 'absolute', top: top + (right ? 76 : 150), right: right ? 20 : undefined, left: right ? undefined : 40, width: 262, backgroundColor: W.tile, borderRadius: 24, paddingVertical: 6, elevation: 12 }}>
+          {rows.map((r, k) => (
+            <Pressable key={r.key} accessibilityRole="menuitem" onPress={() => { close(); setTimeout(r.onPress, 150); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingLeft: 12, paddingRight: 14, borderTopWidth: k ? 1 : 0, borderTopColor: W.sheet }}>
+              {r.icon && <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: W.lilac, alignItems: 'center', justifyContent: 'center' }}><Ico name={r.icon} size={19} sw={2} /></View>}
+              <View style={{ flex: 1 }}>
+                <T size={14} bold>{r.title}</T>
+                {!!r.sub && <T size={11} color={W.mute}>{r.sub}</T>}
+              </View>
+              {r.on && <Ico name="check" size={18} sw={2.6} />}
+            </Pressable>
+          ))}
+        </View>
+      </Pressable>
+    </Modal>
+  );
+}
+
+/** Row on the sheet: round icon, two lines, value on the right. */
+export function ListRow({ icon, title, sub, right, subColor, rightColor, onPress, children }: { icon: ReactNode; title: string; sub?: string; right?: string; subColor?: string; rightColor?: string; onPress?: () => void; children?: ReactNode }) {
+  return (
+    <Pressable accessibilityRole={onPress ? 'button' : undefined} disabled={!onPress} onPress={onPress} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: W.row, borderRadius: 22, paddingVertical: 10, paddingLeft: 10, paddingRight: 16, borderBottomWidth: 2, borderBottomColor: W.shade }}>
+      <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: '#E3E3E5', alignItems: 'center', justifyContent: 'center' }}>{icon}</View>
+      <View style={{ flex: 1 }}>
+        <T size={15} bold lines={1}>{title}</T>
+        {!!sub && <T size={12} color={subColor ?? W.mute} lines={1}>{sub}</T>}
+      </View>
+      {!!right && <T size={20} bold color={rightColor ?? W.dark}>{right}</T>}
+      {children}
+    </Pressable>
+  );
+}

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { setupReminders } from './src/reminders';
-import { AppState, BackHandler, KeyboardAvoidingView, Pressable, View } from 'react-native';
+import { AppState, BackHandler, KeyboardAvoidingView, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Figtree_400Regular, Figtree_700Bold, useFonts } from '@expo-google-fonts/figtree';
 import NetInfo from '@react-native-community/netinfo';
@@ -13,7 +13,8 @@ import { Slide } from './src/slide';
 import { fetchUpdate, restartIfReady } from './src/update';
 import { OWNER } from './src/variant';
 import OwnerApp from './src/owner/OwnerApp';
-import { C, DialogHost, Icon, T, ToastPill, toast } from './src/ui';
+import { C, DialogHost, ToastPill, toast } from './src/ui';
+import { W } from './src/wallet';
 import Sale from './src/screens/Sale';
 import Charge from './src/screens/Charge';
 import Today from './src/screens/Today';
@@ -29,7 +30,7 @@ import { NoteEdit, Notes } from './src/screens/Notes';
 function WorkerApp() {
   useData(); // sign-in state changes show up at once
   const [fontsLoaded, fontError] = useFonts({ Figtree_400Regular, Figtree_700Bold });
-  const [stack, setStack] = useState<Route[]>([{ name: 'sale' }]);
+  const [stack, setStack] = useState<Route[]>([{ name: 'today' }]);
   // open bills stay on the phone, so closing the app does not lose them
   const [bills, setBills] = useState<Bills>(() => { try { return JSON.parse(getMeta('bills') ?? '') as Bills; } catch { return NO_BILLS; } });
   useEffect(() => { setupReminders(); }, []);
@@ -45,9 +46,9 @@ function WorkerApp() {
   useEffect(() => { if (idle.current) restartIfReady(); }, [stack.length]);
 
   const nav: Nav = {
-    go: (r) => setStack((s) => (r.name === 'sale' || r.name === 'today' || r.name === 'manage' ? [r] : [...s, r])),
-    back: () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : [{ name: 'sale' }])),
-    home: () => setStack([{ name: 'sale' }]),
+    go: (r) => setStack((s) => (r.name === 'today' ? [r] : r.name === 'sale' && s[s.length - 1].name === 'sale' ? s : [...s, r])),
+    back: () => setStack((s) => (s.length > 1 ? s.slice(0, -1) : [{ name: 'today' }])),
+    home: () => setStack([{ name: 'today' }]),
   };
   const cart: Cart = {
     ...bills,
@@ -77,7 +78,7 @@ function WorkerApp() {
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (stack.length === 1 && route.name === 'sale') return false;
+      if (stack.length === 1 && route.name === 'today') return false;
       nav.back();
       return true;
     });
@@ -111,17 +112,9 @@ function WorkerApp() {
       case 'count': return <Count nav={nav} tab={route.tab} />;
     }
   };
-  const tabs = route.name === 'sale' || route.name === 'today' || route.name === 'manage';
-  const tab = (name: 'today' | 'manage', label: string) => (
-    <Pressable accessibilityRole="tab" onPress={() => nav.go({ name })} style={{ width: 90, alignItems: 'center', padding: 8 }}>
-      <Icon name={name} color={route.name === name ? C.orangeText : C.ink} />
-      <T size={13} bold={route.name === name} color={route.name === name ? C.orangeText : C.muted}>{label}</T>
-    </Pressable>
-  );
-
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+      <SafeAreaView edges={route.name === 'today' ? ['left', 'right'] : undefined} style={{ flex: 1, backgroundColor: route.name === 'today' ? W.dark : C.bg }}>
         <StatusBar style="dark" />
         <DialogHost />
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
@@ -129,15 +122,6 @@ function WorkerApp() {
             <View style={{ flex: 1, display: route.name === 'sale' ? 'flex' : 'none' }}><Sale nav={nav} cart={cart} /></View>
             {route.name !== 'sale' && <Slide key={`${stack.length}${route.name}`} dir={dir}>{screen()}</Slide>}
           </View>
-          {tabs && (
-            <View style={{ flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', paddingVertical: 8 }}>
-              {tab('today', 'Today')}
-              <Pressable accessibilityRole="button" accessibilityLabel="New sale" onPress={nav.home} style={{ width: 68, height: 68, borderRadius: 34, backgroundColor: '#000000', alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name="plus" size={30} color="#FFFFFF" />
-              </Pressable>
-              {tab('manage', 'Manage')}
-            </View>
-          )}
         </KeyboardAvoidingView>
         <ToastPill />
       </SafeAreaView>

@@ -42,7 +42,7 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
           <T size={14} color={C.muted}>{dateText(Date.now())}</T>
           <T size={26} bold>New sale</T>
         </View>
-        <Row><Calculator /><NoteButton onPress={() => nav.go({ name: 'notes' })} /></Row>
+        <Row><Calculator /><NoteButton onPress={() => nav.go({ name: 'notes' })} /><Btn label="Back" onPress={nav.back} /></Row>
       </Row>
       <Row style={{ marginHorizontal: 20, alignItems: 'stretch' }}>
         <Pressable accessibilityRole="button" onPress={() => (wash.price ? setSheet('shower') : nav.go({ name: 'item', kind: 'shower', id: 'shower' }))} style={{ flex: 1 }}>

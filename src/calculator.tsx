@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import { calculate, press } from './calc';
 import { getMeta, setMeta } from './db';
@@ -8,7 +8,7 @@ const KEYS = [['C', '⌫', '÷'], ['7', '8', '9', '×'], ['4', '5', '6', '−'],
 const GAP = 12;
 
 /** Calculator icon with its window. `use` puts the answer into the screen underneath. */
-export default function Calculator({ use }: { use?: (n: number) => void }) {
+export default function Calculator({ use, trigger }: { use?: (n: number) => void; trigger?: (show: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const [expr, setExpr] = useState('');
   const [done, setDone] = useState(false); // after "=", a digit starts a new sum
@@ -22,9 +22,11 @@ export default function Calculator({ use }: { use?: (n: number) => void }) {
   const close = () => { setMeta('calc', expr); setOpen(false); };
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel="Calculator" onPress={show} style={({ pressed }) => [s.round, pressed && { opacity: 0.5 }]}>
-        <Icon name="calc" size={24} />
-      </Pressable>
+      {trigger ? trigger(show) : (
+        <Pressable accessibilityRole="button" accessibilityLabel="Calculator" onPress={show} style={({ pressed }) => [s.round, pressed && { opacity: 0.5 }]}>
+          <Icon name="calc" size={24} />
+        </Pressable>
+      )}
       <Popup visible={open} close={close} style={{ gap: GAP }}>
           <View style={{ alignItems: 'flex-end', minHeight: 100, paddingHorizontal: 8 }}>
             <T size={22} color={C.muted}>{expr || '0'}</T>

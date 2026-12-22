@@ -39,10 +39,18 @@ function spaceUrl(space: string) {
   return { parent: `${shopPath()}/branches/${branch}`, cid: 'docs' };
 }
 
+// how many sends/fetches are running right now (the status pill on the home page shows it)
+let working = 0;
+const workWatchers = new Set<() => void>();
+const work = (d: number) => { working += d; workWatchers.forEach((f) => f()); };
+export const watchWork = (f: () => void) => { workWatchers.add(f); return () => { workWatchers.delete(f); }; };
+export const isWorking = () => working > 0;
+
 let running = false;
 export async function sync() {
   if (running || !allowed()) return;
   running = true;
+  work(1);
   let started = false;
   try {
     const rows = dirtyRows().filter((r) => r.space === 'cat' || r.space === 'own' ? true : getMeta('role') === 'owner');
@@ -64,7 +72,7 @@ export async function sync() {
   } catch (e) {
     if (started) backupDone(false);
     setMeta('syncError', e instanceof Error ? e.message : String(e)); // data stays on the phone and is retried
-  } finally { running = false; }
+  } finally { running = false; work(-1); }
 }
 
 /** Fetches what changed in one space since the last time. Only changed rows are read, so it is cheap to repeat. */
@@ -102,10 +110,11 @@ export function spacesToPull(): string[] {
 
 export async function pull() {
   if (!allowed()) return;
+  work(1);
   try {
     const headers = { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' };
     for (const space of spacesToPull()) await pullSpace(space, headers);
-  } catch { /* no internet: try again later */ }
+  } catch { /* no internet: try again later */ } finally { work(-1); }
 }
 
 /** Sends our changes first, then fetches the other phones', so nothing of ours is overwritten. */

@@ -10,7 +10,8 @@ import { Slide } from '../slide';
 import { refreshAll } from '../account';
 import { getMeta, setMeta, useData } from '../db';
 import { fetchUpdate, restartIfReady } from '../update';
-import { C, DialogHost, Icon, T, ToastPill } from '../ui';
+import { C, DialogHost, T, ToastPill } from '../ui';
+import { W } from '../wallet';
 import History from '../screens/History';
 import SaleView from '../screens/SaleView';
 import Manage, { Settings } from '../screens/Manage';
@@ -24,12 +25,8 @@ import Branches, { Branch } from './Branches';
 import { setScope } from '../db';
 
 const HOME: Route = { name: 'ownerHome' };
-const ROOTS = ['ownerHome', 'history', 'manage', 'ownerReports', 'settings'];
+const ROOTS = ['ownerHome'];
 const CHIPS = ['ownerHome', 'history', 'manage', 'ownerReports'];
-const TABS: [Route['name'], string, 'today' | 'history' | 'manage' | 'note' | 'coin'][] = [
-  ['ownerHome', 'Home', 'today'], ['history', 'Sales', 'history'], ['manage', 'Items', 'manage'], ['ownerReports', 'Reports', 'note'], ['settings', 'Settings', 'coin'],
-];
-
 export default function OwnerApp() {
   useData();
   const [opened, setOpened] = useState(false); // after creating the shop the owner first sees the shop code
@@ -76,7 +73,7 @@ export default function OwnerApp() {
 
   const screen = () => {
     switch (route.name) {
-      case 'ownerHome': return <OwnerHome nav={nav} />;
+      case 'ownerHome': return <OwnerHome nav={nav} pick={pick} setPick={setPick} branches={branches} />;
       case 'history': return <History nav={nav} />;
       case 'manage': return <Manage nav={nav} owner />;
       case 'ownerReports': return <OwnerReports nav={nav} />;
@@ -93,15 +90,14 @@ export default function OwnerApp() {
       default: return null;
     }
   };
-  const showTabs = ROOTS.includes(route.name);
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+      <SafeAreaView edges={route.name === 'ownerHome' ? ['left', 'right'] : undefined} style={{ flex: 1, backgroundColor: route.name === 'ownerHome' ? W.dark : C.bg }}>
         <StatusBar style="dark" />
         <DialogHost />
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-          {CHIPS.includes(route.name) && branches.length > 1 && (
+          {CHIPS.includes(route.name) && route.name !== 'ownerHome' && branches.length > 1 && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingTop: 12 }} style={{ flexGrow: 0 }}>
               {[{ id: 'all', name: 'All' }, ...branches].map((b) => (
                 <Pressable key={b.id} accessibilityRole="button" onPress={() => setPick(b.id)} style={{ paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, borderWidth: 1, borderColor: pick === b.id ? C.ink : C.line, backgroundColor: pick === b.id ? C.ink : '#fff' }}>
@@ -111,16 +107,6 @@ export default function OwnerApp() {
             </ScrollView>
           )}
           <View style={{ flex: 1 }}><Slide key={`${stack.length}${route.name}`} dir={dir}>{screen()}</Slide></View>
-          {showTabs && (
-            <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingVertical: 6 }}>
-              {TABS.map(([name, label, icon]) => (
-                <Pressable key={name} accessibilityRole="tab" onPress={() => nav.go({ name } as Route)} style={{ flex: 1, alignItems: 'center', padding: 6 }}>
-                  <Icon name={icon} size={24} color={route.name === name ? C.orangeText : C.ink} />
-                  <T size={12} bold={route.name === name} color={route.name === name ? C.orangeText : C.muted}>{label}</T>
-                </Pressable>
-              ))}
-            </View>
-          )}
         </KeyboardAvoidingView>
         <ToastPill />
       </SafeAreaView>

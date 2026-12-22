@@ -8,11 +8,18 @@ import { Nav } from '../nav';
 import { lowStock } from '../report';
 import { approve, membersCached, reject } from '../account';
 import { signedIn } from '../sync';
-import { Btn, C, Card, NoteButton, Num, Row, T, confirm, money } from '../ui';
+import { Btn, C, Card, Row, T, confirm, money } from '../ui';
+import Calculator from '../calculator';
+import { usePill } from '../status';
+import { Band, ChartCard, Chip, DropMenu, ItemsBlock, Sheet2, StatusPill, Tile, W, WalletTop, Ico } from '../wallet';
+import { useState } from 'react';
 
 /** The owner's first screen: today at a glance, the last 7 days, and what needs attention. */
-export default function OwnerHome({ nav }: { nav: Nav }) {
+export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; pick: string; setPick: (id: string) => void; branches: { id: string; name: string }[] }) {
   useData();
+  const [menu, setMenu] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const pill = usePill();
   const now = Date.now();
   const sales = all('sales');
   const s = summary(sales, dayKey(now), floatFor(now));
@@ -33,11 +40,27 @@ export default function OwnerHome({ nav }: { nav: Nav }) {
   ];
 
   return (
-    <ScrollView refreshControl={usePull()} contentContainerStyle={{ padding: 20, gap: 14 }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <View><T size={14} color={C.muted}>{dateText(now)}</T><T size={26} bold>Today</T></View>
-        <NoteButton onPress={() => nav.go({ name: 'notes' })} />
-      </Row>
+    <ScrollView style={{ backgroundColor: W.dark }} refreshControl={usePull()} contentContainerStyle={{ flexGrow: 1 }}>
+      <WalletTop
+        hello={`Hi ${getMeta('name') || 'there'}!`} line="Here are today's sales of all branches" amount={s.total} menu={() => setMenu(true)}
+        pill={pill.mode ? <StatusPill mode={pill.mode} onPress={pill.press} /> : null}
+        chips={<>
+          <Chip><View style={{ width: 20, height: 20, borderRadius: 6, backgroundColor: W.dark, alignItems: 'center', justifyContent: 'center' }}><T size={11} bold color="#FFFFFF">Br</T></View><T size={13} bold color={W.soft}>ETB</T></Chip>
+          {branches.length > 1 && <Chip onPress={() => setPicker(true)}><T size={13} bold color={W.soft} style={{ marginLeft: 6 }}>{pick === 'all' ? 'All branches' : branches.find((x) => x.id === pick)?.name ?? 'All branches'}</T><Ico name="down" size={14} color={W.soft} sw={2.6} /></Chip>}
+        </>}
+      />
+      <Band left={{ label: 'Branches', icon: 'store', badge: membersCached().filter((m) => m.status === 'pending').length, onPress: () => nav.go({ name: 'branches' }) }} mid={{ label: 'Reports', icon: 'bars', onPress: () => nav.go({ name: 'ownerReports' }) }} right={{ label: 'History', icon: 'clock', onPress: () => nav.go({ name: 'history' }) }} />
+      <DropMenu visible={menu} close={() => setMenu(false)} rows={[{ key: 'settings', title: 'Settings', sub: 'Shop, backup, alerts', icon: 'gear', onPress: () => nav.go({ name: 'settings' }) }]} />
+      <DropMenu visible={picker} close={() => setPicker(false)} right={false} rows={[{ id: 'all', name: 'All branches' }, ...branches].map((x) => ({ key: x.id, title: x.name, on: pick === x.id, onPress: () => setPick(x.id) }))} />
+      <Sheet2>
+        <ItemsBlock
+          tiles={[
+            { key: 'notes', label: 'Notes', icon: 'note', bg: '#F7E2A6', fg: '#4A3500', onPress: () => nav.go({ name: 'notes' }) },
+            { key: 'calc', label: 'Calculator', icon: 'calc', bg: '#E4E0F2', fg: '#2A2540', wrap: (make) => <Calculator trigger={(show) => make(show)} /> },
+            { key: 'manage', label: 'Manage', icon: 'sliders', bg: '#CFE0F0', fg: '#1B2F44', onPress: () => nav.go({ name: 'manage' }) },
+          ] as Tile[]}
+          side={(w) => <ChartCard width={w} title="Last 7 Days" sub={`${s.count} sale${s.count === 1 ? '' : 's'} today`} big={money(s.total)} pct={before > 0 ? pct : null} values={days.map((d) => d.total)} />}
+        />
       {!signedIn() && (
         <Card style={{ gap: 8, borderWidth: 2, borderColor: C.orange, backgroundColor: '#FFF6EC' }}>
           <T bold>Not connected to your shop</T>
@@ -67,11 +90,9 @@ export default function OwnerHome({ nav }: { nav: Nav }) {
           : null;
       })()}
       <ClockWarning />
-      <SyncStrip />
+      <SyncStrip issuesOnly />
       <Card>
-        <T size={14}>Sales today ({s.count})</T>
-        <T size={40} bold><Num value={s.total} size={40} bold /> <T size={18}>birr</T></T>
-        {pct !== null && <T size={13} bold color={pct >= 0 ? '#1E7A46' : C.red}>{pct >= 0 ? '▲' : '▼'} {Math.abs(pct)}% vs yesterday</T>}
+        <T bold>Money today</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           {tiles.map(([label, v, bad]) => (
             <View key={label} style={{ width: '48%', flexGrow: 1, backgroundColor: C.soft, borderRadius: 14, padding: 12 }}>
@@ -136,8 +157,8 @@ export default function OwnerHome({ nav }: { nav: Nav }) {
         })}
         {owed.length > 0 && <Row style={{ justifyContent: 'space-between' }}><T>Change owed to customers</T><T bold>{money(owed.reduce((a, x) => a + changeOf(x), 0))}</T></Row>}
       </Card>
-      <Btn label="Branches" onPress={() => nav.go({ name: 'branches' })} />
       {getMeta('refresh') ? null : <T color={C.red}>Not signed in. Open Settings and sign in to get the shop's data.</T>}
+      </Sheet2>
     </ScrollView>
   );
 }
