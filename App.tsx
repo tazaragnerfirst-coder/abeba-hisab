@@ -26,6 +26,7 @@ import { Edit, List } from './src/screens/Items';
 import Count from './src/screens/Count';
 import Damaged from './src/screens/Damaged';
 import { NoteEdit, Notes } from './src/screens/Notes';
+import { EditAll, StockIn } from './src/screens/QuickEdit';
 
 function WorkerApp() {
   useData(); // sign-in state changes show up at once
@@ -106,6 +107,8 @@ function WorkerApp() {
       case 'settings': return <Settings nav={nav} />;
       case 'list': return <List key={route.kind} nav={nav} kind={route.kind} />;
       case 'item': return <Edit key={route.id ?? 'new'} nav={nav} kind={route.kind} id={route.id} />;
+      case 'editAll': return <EditAll nav={nav} />;
+      case 'stockIn': return <StockIn nav={nav} />;
       case 'notes': return <Notes nav={nav} />;
       case 'note': return <NoteEdit key={route.id ?? 'new'} nav={nav} id={route.id} />;
       case 'damaged': return <Damaged nav={nav} />;

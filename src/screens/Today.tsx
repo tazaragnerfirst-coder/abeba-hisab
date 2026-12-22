@@ -11,9 +11,9 @@ import { Nav } from '../nav';
 import { Cut, Entry, Paper } from '../receipt';
 import { dayReport, handover, lowStock, share, sms } from '../report';
 import { sync } from '../sync';
-import { Btn, C, Card, Field, Icon, Row, T, confirm, money, num } from '../ui';
+import { Btn, C, Card, Field, Icon, Popup, Row, T, confirm, money, num } from '../ui';
 import { usePill } from '../status';
-import { Band, ChartCard, Chip, DropMenu, ItemsBlock, Sheet2, StatusPill, Tile, W, WalletTop } from '../wallet';
+import { Band, ChartCard, Chip, DropMenu, Ico, ItemsBlock, ListRow, Sheet2, StatusPill, Tile, W, WalletTop } from '../wallet';
 
 export default function Today({ nav }: { nav: Nav }) {
   useData();
@@ -33,6 +33,8 @@ export default function Today({ nav }: { nav: Nav }) {
   try { open = JSON.parse(getMeta('bills') ?? '').list.length; } catch { /* none yet */ }
 
   const [menu, setMenu] = useState(false);
+  const [hand, setHand] = useState(false);
+  const [viaSms, setViaSms] = useState(false);
   const pill = usePill();
   const name = getMeta('name');
   const before = summary(sales, dayKey(dayAt(1, now)), 0).total;
@@ -42,11 +44,11 @@ export default function Today({ nav }: { nav: Nav }) {
     { key: 'notes', label: 'Notes', icon: 'note', bg: '#F7E2A6', fg: '#4A3500', onPress: () => nav.go({ name: 'notes' }) },
     { key: 'calc', label: 'Calculator', icon: 'calc', bg: '#E4E0F2', fg: '#2A2540', wrap: (make) => <Calculator trigger={(show) => make(show)} /> },
     { key: 'manage', label: 'Manage', icon: 'sliders', bg: '#CFE0F0', fg: '#1B2F44', onPress: () => nav.go({ name: 'manage' }) },
+    { key: 'edit', label: 'Edit', icon: 'edit', bg: '#F3C9D0', fg: '#3A1F26', onPress: () => nav.go({ name: 'editAll' }) },
+    { key: 'stockin', label: 'Stock in', icon: 'stock', bg: '#FBE3C2', fg: '#6B3A00', onPress: () => nav.go({ name: 'stockIn' }) },
     { key: 'count', label: 'Count', icon: 'count', bg: '#DCEBD0', fg: '#1F3A12', onPress: () => nav.go({ name: 'count', tab: 'flower' }) },
     { key: 'damaged', label: 'Damaged', icon: 'warn', bg: '#FBE4E2', fg: '#B3261E', onPress: () => nav.go({ name: 'damaged' }) },
-    { key: 'report', label: 'Report', icon: 'send', bg: '#D3E9EC', fg: '#12363B', onPress: () => share(dayReport()) },
-    { key: 'sms', label: 'SMS', icon: 'sms', bg: '#F3C9D0', fg: '#3A1F26', onPress: () => sms(dayReport()) },
-    { key: 'change', label: 'Change', icon: 'coin', bg: '#FBE3C2', fg: '#6B3A00', onPress: () => setFloat(float === null ? String(s.float) : null) },
+    { key: 'change', label: 'Change', icon: 'coin', bg: '#D3E9EC', fg: '#12363B', onPress: () => setFloat(float === null ? String(s.float) : null) },
   ];
 
   return (
@@ -59,8 +61,18 @@ export default function Today({ nav }: { nav: Nav }) {
           {s.float > 0 && <Chip><T size={13} bold color={W.soft} style={{ marginLeft: 6 }}>Change {money(s.float)}</T></Chip>}
         </>}
       />
-      <Band left={{ label: 'Handover', icon: 'up', onPress: () => share(handover()) }} mid={{ label: 'New sale', icon: 'plus', onPress: () => nav.go({ name: 'sale' }) }} right={{ label: 'History', icon: 'clock', onPress: () => nav.go({ name: 'history' }) }} />
+      <Band left={{ label: 'Handover', icon: 'up', onPress: () => { setViaSms(false); setHand(true); } }} mid={{ label: 'New sale', icon: 'plus', onPress: () => nav.go({ name: 'sale' }) }} right={{ label: 'History', icon: 'clock', onPress: () => nav.go({ name: 'history' }) }} />
       <DropMenu visible={menu} close={() => setMenu(false)} rows={[{ key: 'settings', title: 'Settings', sub: 'Shop, backup, alerts', icon: 'gear', onPress: () => nav.go({ name: 'settings' }) }]} />
+      <Popup visible={hand} close={() => setHand(false)}>
+        <T size={22} bold>{viaSms ? 'Send by SMS' : 'Handover'}</T>
+        {(viaSms
+          ? [['Handover list', 'As a text message', 'sms', () => sms(handover())], ['Day report', 'As a text message', 'sms', () => sms(dayReport())]]
+          : [['Handover list', 'Items to pass on to the next shift', 'send', () => share(handover())], ['Day report', "Today's sales, to share", 'note', () => share(dayReport())], ['Send by SMS', 'Choose what to send', 'sms', () => setViaSms(true)]]
+        ).map(([title, sub, icon, go]) => (
+          <ListRow key={title as string} title={title as string} sub={sub as string} icon={<Ico name={icon as string} size={22} sw={1.9} />} onPress={() => { if (title === 'Send by SMS') (go as () => void)(); else { setHand(false); setTimeout(go as () => void, 250); } }}><Ico name="right" size={18} color={W.mute} sw={2.4} /></ListRow>
+        ))}
+        <Btn label={viaSms ? 'Back' : 'Close'} onPress={() => (viaSms ? setViaSms(false) : setHand(false))} />
+      </Popup>
       <Sheet2>
         <ItemsBlock tiles={tiles} side={(w) => <ChartCard width={w} title="Today's Sales" sub={`${s.count} sale${s.count === 1 ? '' : 's'} today`} big={money(s.total)} pct={before > 0 ? change(s.total, before) : null} values={line} />} />
         <ClockWarning />
