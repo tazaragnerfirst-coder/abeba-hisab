@@ -72,7 +72,8 @@ export function StockIn({ nav }: { nav: Nav }) {
   const list = items().filter((i) => inTab(i, tab) && tracked(i)).sort((a, b) => a.name.localeCompare(b.name));
   const todo = items().filter((i) => num(add[i.id] ?? '') > 0);
   const total = todo.reduce((a, i) => a + num(add[i.id]), 0);
-  const history = all('moves').filter((m) => m.type === 'in').sort((a, b) => b.at - a.at).slice(0, 10);
+  const tabIds = new Set(items().filter((i) => inTab(i, tab)).map((i) => i.id));
+  const history = all('moves').filter((m) => m.type === 'in' && tabIds.has(m.itemId)).sort((a, b) => b.at - a.at).slice(0, 10);
   const save = () => {
     todo.forEach((i) => stockMove(i, 'in', num(add[i.id]), { note: 'Stock in' }));
     sync();
@@ -96,7 +97,12 @@ export function StockIn({ nav }: { nav: Nav }) {
           );
         })}
         {history.length > 0 && <T size={16} bold style={{ marginTop: 8 }}>Earlier</T>}
-        {history.map((m) => <Row key={m.id} style={{ justifyContent: 'space-between' }}><T color={C.muted}>{dateText(m.at)}, {timeText(m.at)} · {m.name}</T><T bold>+{m.qty}</T></Row>)}
+        {history.map((m) => (
+          <Row key={m.id} style={{ alignItems: 'center' }}>
+            <View style={{ flex: 1 }}><T lines={1}>{m.name}</T><T size={12} color={C.muted}>{dateText(m.at)}, {timeText(m.at)}</T></View>
+            <View style={{ width: 56, alignItems: 'flex-end' }}><T bold>+{m.qty}</T></View>
+          </Row>
+        ))}
       </ScrollView>
       {todo.length > 0 && <View style={{ padding: 16 }}><Btn kind="on" label={`Add to stock · ${todo.length} item${todo.length === 1 ? '' : 's'}, ${total} in total`} onPress={save} /></View>}
     </View>
