@@ -6,7 +6,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import Calculator from '../calculator';
 import { all, floatFor, getMeta, givenDays, put, useData } from '../db';
 import DayGive from '../DayGive';
-import { addPayment, cashByDay, change, changeOf, dateText, dayAt, dayKey, describe, figures, howPaid, owed as owing, summary, timeText, toGive } from '../logic';
+import { addPayment, cashByDay, change, changeOf, dateText, dayKey, describe, figures, howPaid, lastDays, owed as owing, summary, timeText, toGive } from '../logic';
 import { Nav } from '../nav';
 import { Cut, Entry, Paper } from '../receipt';
 import { dayReport, handover, lowStock, share, sms } from '../report';
@@ -37,9 +37,9 @@ export default function Today({ nav }: { nav: Nav }) {
   const [viaSms, setViaSms] = useState(false);
   const pill = usePill();
   const name = getMeta('name');
-  const before = summary(sales, dayKey(dayAt(1, now)), 0).total;
-  let run = 0;
-  const line = sales.filter((x) => !x.cancelledAt && dayKey(x.at) === key).sort((x, y) => x.at - y.at).map((x) => (run += x.agreed));
+  const two = lastDays(sales, 14, now);
+  const week = two.slice(7).map((d) => d.total);
+  const weekTotal = week.reduce((x, y) => x + y, 0), lastWeek = two.slice(0, 7).reduce((x, y) => x + y.total, 0);
   const tiles: Tile[] = [
     { key: 'notes', label: 'Notes', icon: 'note', bg: '#F7E2A6', fg: '#4A3500', onPress: () => nav.go({ name: 'notes' }) },
     { key: 'calc', label: 'Calculator', icon: 'calc', bg: '#E4E0F2', fg: '#2A2540', wrap: (make) => <Calculator trigger={(show) => make(show)} /> },
@@ -74,7 +74,7 @@ export default function Today({ nav }: { nav: Nav }) {
         <Btn label={viaSms ? 'Back' : 'Close'} onPress={() => (viaSms ? setViaSms(false) : setHand(false))} />
       </Popup>
       <Sheet2>
-        <ItemsBlock tiles={tiles} side={(w) => <ChartCard width={w} title="Today's Sales" sub={`${s.count} sale${s.count === 1 ? '' : 's'} today`} big={money(s.total)} pct={before > 0 ? change(s.total, before) : null} values={line} />} />
+        <ItemsBlock tiles={tiles} side={(w) => <ChartCard width={w} title="This Week" sub={`Today ${money(s.total)}`} big={money(weekTotal)} pct={change(weekTotal, lastWeek)} values={week} />} />
         <ClockWarning />
         <SyncStrip issuesOnly />
         {open > 0 && <Btn label={`${open} bill(s) not charged yet`} onPress={() => nav.go({ name: 'sale' })} />}

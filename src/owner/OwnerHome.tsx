@@ -23,9 +23,10 @@ export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; 
   const now = Date.now();
   const sales = all('sales');
   const s = summary(sales, dayKey(now), floatFor(now));
-  const before = summary(sales, dayKey(dayAt(1, now)), 0).total;
-  const pct = change(s.total, before);
-  const days = lastDays(sales, 7, now);
+  const two = lastDays(sales, 14, now);
+  const days = two.slice(7);
+  const weekTotal = days.reduce((a, d) => a + d.total, 0);
+  const lastWeek = two.slice(0, 7).reduce((a, d) => a + d.total, 0);
   const top = Math.max(1, ...days.map((d) => d.total));
   const low = lowStock();
   const unpaid = sales.filter((x) => owing(x) > 0);
@@ -59,7 +60,7 @@ export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; 
             { key: 'calc', label: 'Calculator', icon: 'calc', bg: '#E4E0F2', fg: '#2A2540', wrap: (make) => <Calculator trigger={(show) => make(show)} /> },
             { key: 'manage', label: 'Manage', icon: 'sliders', bg: '#CFE0F0', fg: '#1B2F44', onPress: () => nav.go({ name: 'manage' }) },
           ] as Tile[]}
-          side={(w) => <ChartCard width={w} title="Last 7 Days" sub={`${s.count} sale${s.count === 1 ? '' : 's'} today`} big={money(s.total)} pct={before > 0 ? pct : null} values={days.map((d) => d.total)} />}
+          side={(w) => <ChartCard width={w} title="This Week" sub={`Today ${money(s.total)}`} big={money(weekTotal)} pct={change(weekTotal, lastWeek)} values={days.map((d) => d.total)} />}
         />
       {!signedIn() && (
         <Card style={{ gap: 8, borderWidth: 2, borderColor: C.orange, backgroundColor: '#FFF6EC' }}>

@@ -117,7 +117,9 @@ export function WalletTop({ hello, line, amount, chips, menu, pill }: { hello: s
         <View style={{ alignItems: 'flex-end', marginRight: -10, marginTop: 4 }}><CodeRow /></View>
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 4 }}>{chips}</View>
         <T size={size} bold style={{ textAlign: 'center', marginTop: 6, letterSpacing: -3, includeFontPadding: false }} lines={1}>{text}</T>
-        <View style={{ position: 'absolute', left: '50%', marginLeft: -52, bottom: 0, width: 104, height: 24, backgroundColor: W.dark, borderTopLeftRadius: 16, borderTopRightRadius: 16 }} />
+        <View style={{ position: 'absolute', left: (width - 104) / 2, bottom: 0, width: 104, height: 24, backgroundColor: W.dark, borderTopLeftRadius: 16, borderTopRightRadius: 16 }} />
+        <Svg width={12} height={12} style={{ position: 'absolute', left: (width - 104) / 2 - 12, bottom: 0 }}><Path d="M12 0 L12 12 L0 12 A12 12 0 0 0 12 0 Z" fill={W.dark} /></Svg>
+        <Svg width={12} height={12} style={{ position: 'absolute', left: (width + 104) / 2, bottom: 0 }}><Path d="M0 0 L0 12 L12 12 A12 12 0 0 1 0 0 Z" fill={W.dark} /></Svg>
       </View>
       <View style={{ alignItems: 'center', height: 28, marginTop: -14, zIndex: 5, elevation: 5 }}>{pill}</View>
     </View>
@@ -156,6 +158,8 @@ export function Sheet2({ children, style }: { children: ReactNode; style?: Style
     <View style={[{ backgroundColor: W.sheet, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingTop: 36, paddingHorizontal: 16, paddingBottom: bottom + 24, gap: 14, minHeight: 420 }, style]}>
       <View style={{ position: 'absolute', top: 0, left: '50%', marginLeft: -34, width: 68, height: 13, backgroundColor: W.dark, borderBottomLeftRadius: 12, borderBottomRightRadius: 12, alignItems: 'center' }}>
         <View style={{ marginTop: 4, width: 28, height: 3, borderRadius: 2, backgroundColor: '#8A8A90' }} />
+        <Svg width={10} height={10} style={{ position: 'absolute', left: -10, top: 0 }}><Path d="M0 0 L10 0 L10 10 A10 10 0 0 0 0 0 Z" fill={W.dark} /></Svg>
+        <Svg width={10} height={10} style={{ position: 'absolute', right: -10, top: 0 }}><Path d="M10 0 L0 0 L0 10 A10 10 0 0 1 10 0 Z" fill={W.dark} /></Svg>
       </View>
       {children}
     </View>
@@ -272,5 +276,24 @@ export function ListRow({ icon, title, sub, right, subColor, rightColor, onPress
       {!!right && <T size={20} bold color={rightColor ?? W.dark}>{right}</T>}
       {children}
     </Pressable>
+  );
+}
+
+/** Top of every inner page: lilac, round corners at the bottom, a round back button and the title. Sits flush to the edges of a padded list (`flush` = that padding). */
+export function PageHead({ title, sub, onBack, right, flush = 20 }: { title: string; sub?: string; onBack?: () => void; right?: ReactNode; flush?: number }) {
+  const top = useSafeAreaInsets().top;
+  return (
+    <View style={{ backgroundColor: W.lilac, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, paddingTop: top + 14, paddingBottom: 20, paddingHorizontal: 20, marginHorizontal: -flush, marginTop: -flush, marginBottom: 4, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+      {onBack && (
+        <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onBack} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: W.chip, alignItems: 'center', justifyContent: 'center' }}>
+          <Ico name="left" size={24} sw={2.2} />
+        </Pressable>
+      )}
+      <View style={{ flex: 1 }}>
+        {!!sub && <T size={13} bold color={W.soft} lines={1}>{sub}</T>}
+        <T size={30} bold lines={1} style={{ letterSpacing: -1 }}>{title}</T>
+      </View>
+      {right}
+    </View>
   );
 }
