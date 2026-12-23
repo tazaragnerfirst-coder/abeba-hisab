@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Modal, Pressable, StyleProp, View, ViewStyle, useWindowDimensions } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getMeta } from './db';
 import { T } from './ui';
@@ -98,11 +98,35 @@ function CodeRow() {
 }
 
 /** Lilac top: greeting, burger, shop code, chips, the big number, and the status pill hanging from its edge. */
-export function WalletTop({ hello, line, amount, chips, menu, pill }: { hello: string; line: string; amount: number; chips: ReactNode; menu: () => void; pill: ReactNode }) {
+export type Part = { label: string; amount: number; color: string };
+const ARC_R = [107, 92, 77];
+
+/** Three arcs: each one is a payment way's share of the day's total. */
+function Arcs({ parts, total }: { parts: Part[]; total: number }) {
+  const cx = 114, cy = 114;
+  return (
+    <Svg width={120} height={120}>
+      {parts.slice(0, 3).map((pt, i) => {
+        const r = ARC_R[i], len = (Math.PI * r) / 2, d = `M${cx - r} ${cy} A${r} ${r} 0 0 1 ${cx} ${cy - r}`;
+        const share = total > 0 ? Math.min(1, pt.amount / total) : 0;
+        return (
+          <G key={pt.label}>
+            <Path d={d} fill="none" stroke={W.chip} strokeWidth={11} strokeLinecap="round" />
+            {share > 0 && <Path d={d} fill="none" stroke={pt.color} strokeWidth={11} strokeLinecap="round" strokeDasharray={[len * share, len * 2]} />}
+          </G>
+        );
+      })}
+    </Svg>
+  );
+}
+
+export function WalletTop({ hello, line, amount, chips, menu, pill, parts }: { hello: string; line: string; amount: number; chips: ReactNode; menu: () => void; pill: ReactNode; parts?: Part[] }) {
   const top = useSafeAreaInsets().top;
   const { width } = useWindowDimensions();
-  const text = String(Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const text = String(parts ? Math.floor(amount) : Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   const size = text.length > 9 ? 40 : text.length > 7 ? 48 : 60;
+  const cents = Math.round((amount - Math.floor(amount)) * 100);
+  const asize = text.length > 7 ? 38 : 50;
   return (
     <View>
       <View style={{ backgroundColor: W.lilac, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, paddingTop: top + 20, paddingBottom: 38, paddingHorizontal: 24 }}>
@@ -115,8 +139,32 @@ export function WalletTop({ hello, line, amount, chips, menu, pill }: { hello: s
           </Pressable>
         </View>
         <View style={{ alignItems: 'flex-end', marginRight: -10, marginTop: 4 }}><CodeRow /></View>
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 4 }}>{chips}</View>
-        <T size={size} bold style={{ textAlign: 'center', marginTop: 6, letterSpacing: -3, includeFontPadding: false }} lines={1}>{text}</T>
+        {parts ? (
+          <>
+            <View style={{ height: 120, marginTop: 2 }}>
+              <Arcs parts={parts} total={amount} />
+              <View style={{ position: 'absolute', left: 130, top: 8, flexDirection: 'row', gap: 6 }}>{chips}</View>
+              <View style={{ position: 'absolute', left: 60, right: 0, bottom: -Math.round(asize * 0.2), flexDirection: 'row', alignItems: 'baseline' }}>
+                <T size={asize} bold style={{ letterSpacing: -2.5, includeFontPadding: false }} lines={1}>{text}</T>
+                {cents > 0 && <T size={22} bold color={W.soft} style={{ marginLeft: 3 }}>{`.${String(cents).padStart(2, '0')}`}</T>}
+              </View>
+            </View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 2, marginTop: 14 }}>
+              {parts.map((pt) => (
+                <View key={pt.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: pt.color }} />
+                  <T size={13} bold>{pt.label}</T>
+                  <T size={13} bold color={W.soft}>{String(Math.round(pt.amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}</T>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : (
+          <>
+            <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 4 }}>{chips}</View>
+            <T size={size} bold style={{ textAlign: 'center', marginTop: 6, letterSpacing: -3, includeFontPadding: false }} lines={1}>{text}</T>
+          </>
+        )}
         <View style={{ position: 'absolute', left: (width - 104) / 2, bottom: 0, width: 104, height: 24, backgroundColor: W.dark, borderTopLeftRadius: 16, borderTopRightRadius: 16 }} />
         <Svg width={12} height={12} style={{ position: 'absolute', left: (width - 104) / 2 - 12, bottom: 0 }}><Path d="M12 0 L12 12 L0 12 A12 12 0 0 0 12 0 Z" fill={W.dark} /></Svg>
         <Svg width={12} height={12} style={{ position: 'absolute', left: (width + 104) / 2, bottom: 0 }}><Path d="M0 0 L0 12 L12 12 A12 12 0 0 1 0 0 Z" fill={W.dark} /></Svg>
@@ -156,10 +204,9 @@ export function Sheet2({ children, style }: { children: ReactNode; style?: Style
   const bottom = useSafeAreaInsets().bottom;
   return (
     <View style={[{ backgroundColor: W.sheet, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingTop: 36, paddingHorizontal: 16, paddingBottom: bottom + 24, gap: 14, minHeight: 420 }, style]}>
-      <View style={{ position: 'absolute', top: 0, left: '50%', marginLeft: -34, width: 68, height: 13, backgroundColor: W.dark, borderBottomLeftRadius: 12, borderBottomRightRadius: 12, alignItems: 'center' }}>
+      <View style={{ position: 'absolute', top: 0, left: '50%', marginLeft: -40, width: 80, height: 13, alignItems: 'center' }}>
+        <Svg width={80} height={13} style={{ position: 'absolute', left: 0, top: 0 }}><Path d="M0 0 A6 6 0 0 1 6 6 A7 7 0 0 0 13 13 L67 13 A7 7 0 0 0 74 6 A6 6 0 0 1 80 0 Z" fill={W.dark} /></Svg>
         <View style={{ marginTop: 4, width: 28, height: 3, borderRadius: 2, backgroundColor: '#8A8A90' }} />
-        <Svg width={10} height={10} style={{ position: 'absolute', left: -10, top: 0 }}><Path d="M0 0 L10 0 L10 10 A10 10 0 0 0 0 0 Z" fill={W.dark} /></Svg>
-        <Svg width={10} height={10} style={{ position: 'absolute', right: -10, top: 0 }}><Path d="M10 0 L0 0 L0 10 A10 10 0 0 1 10 0 Z" fill={W.dark} /></Svg>
       </View>
       {children}
     </View>

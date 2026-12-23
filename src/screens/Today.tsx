@@ -51,10 +51,13 @@ export default function Today({ nav }: { nav: Nav }) {
     { key: 'change', label: 'Change', icon: 'coin', bg: '#D3E9EC', fg: '#12363B', onPress: () => setFloat(float === null ? String(s.float) : null) },
   ];
 
+  const live = sales.filter((x) => !x.cancelledAt && dayKey(x.at) === key);
+  const byWay = (m: string) => live.filter((x) => x.method === m).reduce((a, x) => a + x.agreed, 0);
+  const parts = [{ label: 'Cash', amount: byWay('cash'), color: '#8F5FDB' }, { label: 'Bank', amount: byWay('bank'), color: '#DD3A22' }, { label: 'Telebirr', amount: byWay('telebirr'), color: '#FA9433' }];
   return (
     <ScrollView style={{ backgroundColor: W.dark }} refreshControl={usePull()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
       <WalletTop
-        hello={`Hi ${name || 'there'}!`} line="Here is today's cash you should have" amount={s.cash} menu={() => setMenu(true)}
+        hello={`Hi ${name || 'there'}!`} line="Here are today's sales" amount={s.total} parts={parts} menu={() => setMenu(true)}
         pill={pill.mode ? <StatusPill mode={pill.mode} onPress={pill.press} /> : null}
         chips={<>
           <Chip><View style={{ width: 20, height: 20, borderRadius: 6, backgroundColor: W.dark, alignItems: 'center', justifyContent: 'center' }}><T size={11} bold color="#FFFFFF">Br</T></View><T size={13} bold color={W.soft}>ETB</T></Chip>
