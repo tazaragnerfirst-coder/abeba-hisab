@@ -38,7 +38,7 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ marginBottom: 12 }}><PageHead flush={0} title="New sale" sub={dateText(Date.now())} onBack={nav.back} right={<Row><Calculator /><NoteButton onPress={() => nav.go({ name: 'notes' })} /></Row>} /></View>
+      <View style={{ marginBottom: 12 }}><PageHead flush={0} title="New sale" sub={dateText(Date.now()).replace(/^[^,]+, /, '')} onBack={nav.back} right={<Row><Calculator /><NoteButton onPress={() => nav.go({ name: 'notes' })} /></Row>} /></View>
       <Row style={{ marginHorizontal: 20, alignItems: 'stretch' }}>
         <Pressable accessibilityRole="button" onPress={() => (wash.price ? setSheet('shower') : nav.go({ name: 'item', kind: 'shower', id: 'shower' }))} style={{ flex: 1 }}>
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 }}>

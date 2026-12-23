@@ -6,7 +6,6 @@ import { OWNER } from '../variant';
 import { getMeta, items, pendingCount, put, setMeta, settings, useData } from '../db';
 import { dateText, timeText } from '../logic';
 import { Nav, Route } from '../nav';
-import { handover, share, sms } from '../report';
 import { connectOwner, connectWorker, signOut } from '../account';
 import { cleanCode } from '../account-logic';
 import { cloudReady, pull, signedIn, sync } from '../sync';
@@ -57,7 +56,6 @@ export default function Manage({ nav, owner }: { nav: Nav; owner?: boolean }) {
           );
         })}
       </View>
-      {!owner && <Row><Btn style={{ flex: 1 }} label="Send handover list" onPress={() => share(handover())} /><Btn label="SMS" onPress={() => sms(handover())} /></Row>}
       <T size={13} color={C.muted}>{savedText()} · Version {app.expo.version}</T>
     </ScrollView>
   );
@@ -100,7 +98,7 @@ export function Settings({ nav }: { nav: Nav }) {
     </View>
   );
   const NumBox = ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
-    <TextInput accessibilityLabel="Number" keyboardType="number-pad" value={value} onChangeText={onChange} style={{ minWidth: 64, textAlign: 'center', backgroundColor: C.soft, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, paddingVertical: 8, paddingHorizontal: 12, fontSize: 18, color: C.ink, fontFamily: F.bold }} />
+    <TextInput accessibilityLabel="Number" keyboardType="number-pad" value={value} onChangeText={onChange} style={{ width: 76, textAlign: 'center', backgroundColor: C.soft, borderRadius: 12, borderWidth: 1.5, borderColor: C.line, paddingVertical: 8, paddingHorizontal: 12, fontSize: 18, color: C.ink, fontFamily: F.bold }} />
   );
   const field = (label: string, v: string, set: (t: string) => void, extra?: object, hint?: string) => (
     <View style={{ paddingVertical: 10, paddingHorizontal: 16, gap: 4, borderBottomWidth: 1, borderBottomColor: C.line }}>

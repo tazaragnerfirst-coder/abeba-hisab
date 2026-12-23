@@ -13,7 +13,7 @@ const tracked = (i: Item) => i.kind !== 'shower' && i.kind !== 'asset';
 
 function Tabs({ tab, set }: { tab: Kind; set: (k: Kind) => void }) {
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }} style={{ flexGrow: 0 }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} style={{ flexGrow: 0, marginHorizontal: -20 }}>
       {TABS.map(([k, label]) => <Btn key={k} label={label} kind={tab === k ? 'on' : 'plain'} onPress={() => set(k)} style={{ paddingHorizontal: 20 }} />)}
     </ScrollView>
   );

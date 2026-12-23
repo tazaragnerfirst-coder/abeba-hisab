@@ -89,7 +89,7 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
         </Card>
       </Pressable>
       {when && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} style={{ flexGrow: 0, marginHorizontal: -20 }}>
           {Array.from({ length: 14 }, (_, d) => (
             <Btn key={d} kind={ago === d ? 'on' : 'plain'} label={d === 0 ? 'Today' : d === 1 ? 'Yesterday' : shortDay(dayAt(d))} onPress={() => { setAgo(d); setWhen(false); }} style={{ paddingHorizontal: 18 }} />
           ))}

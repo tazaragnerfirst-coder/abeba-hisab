@@ -31,7 +31,7 @@ export default function Count({ nav, tab: first }: { nav: Nav; tab: 'flower' | '
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
       <PageHead title="Stock count" onBack={nav.back} right={<Calculator use={list.some((i) => i.id === focus) ? (n) => setCounted((c) => ({ ...c, [focus!]: String(n) })) : undefined} />} />
       <T size={13} color={C.muted}>{list.find((i) => i.id === focus) ? `Calculator result goes to: ${list.find((i) => i.id === focus)!.name}` : 'Tap a Counted box, then the calculator, to fill it.'}</T>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }} style={{ flexGrow: 0, marginHorizontal: -20 }}>
         {([['flower', 'Flowers'], ['pot', 'Pots'], ['supply', 'Supplies'], ['extra', 'Shower'], ['asset', 'Assets']] as const).map(([k, label]) => (
           <Btn key={k} label={label} kind={tab === k ? 'on' : 'plain'} onPress={() => { setTab(k); setCounted({}); setFocus(undefined); }} style={{ paddingHorizontal: 20 }} />
         ))}
