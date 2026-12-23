@@ -154,8 +154,8 @@ export function WalletTop({ hello, line, amount, chips, menu, pill, parts }: { h
             <T size={size} bold style={{ textAlign: 'center', marginTop: 6, letterSpacing: -3, includeFontPadding: false }} lines={1}>{text}</T>
           </>
         )}
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'center' }}>
-          <Svg width={128} height={24}><Path d="M0 24 A12 12 0 0 0 12 12 A12 12 0 0 1 24 0 L104 0 A12 12 0 0 1 116 12 A12 12 0 0 0 128 24 Z" fill={W.dark} /></Svg>
+        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -3, alignItems: 'center' }}>
+          <Svg width={128} height={27}><Path d="M0 24 A12 12 0 0 0 12 12 A12 12 0 0 1 24 0 L104 0 A12 12 0 0 1 116 12 A12 12 0 0 0 128 24 L128 27 L0 27 Z" fill={W.dark} /></Svg>
         </View>
       </View>
       <View style={{ alignItems: 'center', height: 28, marginTop: -14, zIndex: 5, elevation: 5 }}>{pill}</View>
@@ -193,10 +193,10 @@ export function Sheet2({ children, style }: { children: ReactNode; style?: Style
   const bottom = useSafeAreaInsets().bottom;
   return (
     <View style={[{ backgroundColor: W.sheet, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingTop: 36, paddingHorizontal: 16, paddingBottom: bottom + 24, gap: 14, minHeight: 420 }, style]}>
-      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center' }}>
-        <View style={{ width: 56, height: 9, alignItems: 'center' }}>
-          <Svg width={56} height={9} style={{ position: 'absolute', left: 0, top: 0 }}><Path d="M0 0 A4 4 0 0 1 4 4 A5 5 0 0 0 9 9 L47 9 A5 5 0 0 0 52 4 A4 4 0 0 1 56 0 Z" fill={W.dark} /></Svg>
-          <View style={{ marginTop: 3, width: 26, height: 3, borderRadius: 2, backgroundColor: '#8A8A90' }} />
+      <View pointerEvents="none" style={{ position: 'absolute', top: -3, left: 0, right: 0, alignItems: 'center' }}>
+        <View style={{ width: 56, height: 12, alignItems: 'center' }}>
+          <Svg width={56} height={12} style={{ position: 'absolute', left: 0, top: 0 }}><Path d="M0 0 L0 3 A4 4 0 0 1 4 7 A5 5 0 0 0 9 12 L47 12 A5 5 0 0 0 52 7 A4 4 0 0 1 56 3 L56 0 Z" fill={W.dark} /></Svg>
+          <View style={{ marginTop: 6, width: 26, height: 3, borderRadius: 2, backgroundColor: '#8A8A90' }} />
         </View>
       </View>
       {children}
