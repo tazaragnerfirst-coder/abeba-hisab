@@ -14,7 +14,7 @@ import { usePill } from '../status';
 import { moneyC, Band, ChartCard, Chip, DropMenu, ItemsBlock, Sheet2, StatusPill, Tile, W, WalletTop, Ico } from '../wallet';
 import { useState } from 'react';
 
-/** The owner's first screen: today at a glance, the last 7 days, and what needs attention. */
+/** The owner's first screen: today at a glance, the week chart, and what needs attention. */
 export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; pick: string; setPick: (id: string) => void; branches: { id: string; name: string }[] }) {
   useData();
   const [menu, setMenu] = useState(false);
@@ -27,7 +27,6 @@ export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; 
   const days = two.slice(7);
   const weekTotal = days.reduce((a, d) => a + d.total, 0);
   const lastWeek = two.slice(0, 7).reduce((a, d) => a + d.total, 0);
-  const top = Math.max(1, ...days.map((d) => d.total));
   const low = lowStock();
   const unpaid = sales.filter((x) => owing(x) > 0);
   const owed = sales.filter((x) => !x.cancelledAt && x.change === 'forgot' && !x.returnedAt);
@@ -125,17 +124,6 @@ export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; 
           </Card>
         );
       })()}
-      <Card>
-        <T bold>Last 7 days</T>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 90, marginTop: 10 }}>
-          {days.map((d, i) => (
-            <View key={d.at} style={{ flex: 1, alignItems: 'center', gap: 4, justifyContent: 'flex-end', height: '100%' }}>
-              <View style={{ width: '100%', height: Math.max(4, (d.total / top) * 64), borderRadius: 6, backgroundColor: i === days.length - 1 ? C.orange : '#E4E4E9' }} />
-              <T size={11} color={C.muted}>{d.day}</T>
-            </View>
-          ))}
-        </View>
-      </Card>
       <Card style={{ gap: 8 }}>
         <T bold>Needs attention</T>
         {low.length === 0 && unpaid.length === 0 && owed.length === 0 && waitingCash.length === 0 && <T color={C.muted}>Nothing right now.</T>}
