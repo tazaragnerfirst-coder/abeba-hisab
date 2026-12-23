@@ -7,6 +7,7 @@ import { Nav } from '../nav';
 import { Cut, Entry, Paper } from '../receipt';
 import { Tabs } from '../slide';
 import { Btn, C, Num, Row, T, money } from '../ui';
+import { PageHead } from '../wallet';
 
 /** Totals for today, the last 7 days or this month, with what sold most. */
 export default function OwnerReports({ nav }: { nav: Nav }) {
@@ -18,7 +19,7 @@ export default function OwnerReports({ nav }: { nav: Nav }) {
 
   return (
     <ScrollView refreshControl={usePull()} contentContainerStyle={{ padding: 20, gap: 14 }}>
-      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Reports</T><Btn label="Back" onPress={nav.back} /></Row>
+      <PageHead title="Reports" onBack={nav.back} />
       <Tabs options={[['today', 'Today'], ['week', '7 days'], ['month', month]] as const} value={period} onChange={setPeriod} />
       <Paper>
         <View style={{ alignItems: 'center' }}>

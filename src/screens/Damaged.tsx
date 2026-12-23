@@ -5,6 +5,7 @@ import { Move, dateText, groupDamaged, timeText } from '../logic';
 import { Nav } from '../nav';
 import { sync } from '../sync';
 import { Btn, C, Card, Row, Sheet, T, confirm, notify } from '../ui';
+import { PageHead } from '../wallet';
 
 export default function Damaged({ nav }: { nav: Nav }) {
   useData();
@@ -28,7 +29,7 @@ export default function Damaged({ nav }: { nav: Nav }) {
         contentContainerStyle={{ padding: 20, gap: 10 }}
         data={groups}
         keyExtractor={(g) => g.name}
-        ListHeaderComponent={<Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Damaged</T><Btn label="Back" onPress={nav.back} /></Row>}
+        ListHeaderComponent={<PageHead title="Damaged" onBack={nav.back} />}
         ListEmptyComponent={<T color={C.muted}>Nothing recorded. Open an item and use Dried / damaged.</T>}
         renderItem={({ item: g }) => {
           const photo = g.records.find((m) => m.photo)?.photo ?? get('items', g.records[0].itemId)?.photo;

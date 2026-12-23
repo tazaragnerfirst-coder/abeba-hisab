@@ -5,6 +5,7 @@ import { dateText, Item, Kind, timeText } from '../logic';
 import { Nav } from '../nav';
 import { sync } from '../sync';
 import { Btn, C, Card, Field, Round, Row, T, notify, num } from '../ui';
+import { PageHead } from '../wallet';
 
 const TABS: [Kind, string][] = [['flower', 'Flowers'], ['pot', 'Pots'], ['supply', 'Supplies'], ['extra', 'Extras']];
 const inTab = (i: Item, k: Kind) => (k === 'extra' ? i.kind === 'extra' || i.kind === 'shower' : i.kind === k);
@@ -40,7 +41,7 @@ export function EditAll({ nav }: { nav: Nav }) {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
-        <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Edit items</T><Btn label="Back" onPress={nav.back} /></Row>
+        <PageHead title="Edit items" onBack={nav.back} />
         <Tabs tab={tab} set={setTab} />
         {list.length === 0 && <T color={C.muted}>Nothing here yet.</T>}
         {list.map((i) => {
@@ -81,7 +82,7 @@ export function StockIn({ nav }: { nav: Nav }) {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
-        <Row style={{ justifyContent: 'space-between' }}><View><T size={14} color={C.muted}>{dateText(Date.now())}</T><T size={26} bold>Stock in</T></View><Btn label="Back" onPress={nav.back} /></Row>
+        <PageHead title="Stock in" sub={dateText(Date.now())} onBack={nav.back} />
         <T size={13} color={C.muted}>What came in? Type how many of each.</T>
         <Tabs tab={tab} set={setTab} />
         {list.length === 0 && <T color={C.muted}>Nothing here yet.</T>}

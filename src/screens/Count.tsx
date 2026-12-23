@@ -6,6 +6,7 @@ import { dateText } from '../logic';
 import { Nav } from '../nav';
 import { sync } from '../sync';
 import { Btn, C, Card, Field, Round, Row, T, notify, num } from '../ui';
+import { PageHead } from '../wallet';
 
 export default function Count({ nav, tab: first }: { nav: Nav; tab: 'flower' | 'pot' | 'supply' | 'extra' | 'asset' }) {
   useData();
@@ -28,7 +29,7 @@ export default function Count({ nav, tab: first }: { nav: Nav; tab: 'flower' | '
 
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
-      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Stock count</T><Row><Calculator use={list.some((i) => i.id === focus) ? (n) => setCounted((c) => ({ ...c, [focus!]: String(n) })) : undefined} /><Btn label="Back" onPress={nav.back} /></Row></Row>
+      <PageHead title="Stock count" onBack={nav.back} right={<Calculator use={list.some((i) => i.id === focus) ? (n) => setCounted((c) => ({ ...c, [focus!]: String(n) })) : undefined} />} />
       <T size={13} color={C.muted}>{list.find((i) => i.id === focus) ? `Calculator result goes to: ${list.find((i) => i.id === focus)!.name}` : 'Tap a Counted box, then the calculator, to fill it.'}</T>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
         {([['flower', 'Flowers'], ['pot', 'Pots'], ['supply', 'Supplies'], ['extra', 'Shower'], ['asset', 'Assets']] as const).map(([k, label]) => (

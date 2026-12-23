@@ -6,6 +6,7 @@ import { Nav } from '../nav';
 import { Cut, Entry, Paper } from '../receipt';
 import { sync } from '../sync';
 import { Btn, C, MoreMenu, Row, T, confirm, money } from '../ui';
+import { PageHead } from '../wallet';
 
 const CHANGE = { returned: 'Change given back', left: 'Change left for us', forgot: 'Change forgotten' };
 
@@ -24,13 +25,7 @@ export default function SaleView({ nav, id }: { nav: Nav; id: string }) {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <T size={26} bold>Sale</T>
-        <Row style={{ gap: 8 }}>
-          <MoreMenu items={menu} />
-          <Btn label="Close" onPress={nav.back} />
-        </Row>
-      </Row>
+      <PageHead title="Sale" onBack={nav.back} right={<MoreMenu items={menu} />} />
       <Paper>
         <View style={{ alignItems: 'center' }}>
           <T bold color={sale.cancelledAt ? C.red : C.ink}>{howPaid(sale)}</T>

@@ -13,6 +13,7 @@ import { cloudReady, pull, signedIn, sync } from '../sync';
 import { updateNow } from '../update';
 import { usePull } from '../Pull';
 import { Btn, C, Card, F, Row, T, confirm, num } from '../ui';
+import { PageHead } from '../wallet';
 
 export function savedText() {
   const at = Number(getMeta('syncedAt'));
@@ -41,7 +42,7 @@ export default function Manage({ nav, owner }: { nav: Nav; owner?: boolean }) {
   const links = owner ? rows.filter(([t]) => !['Settings', 'Shower prices', 'Stock count', 'Damaged', 'Shop assets'].includes(t)) : rows;
   return (
     <ScrollView refreshControl={usePull()} contentContainerStyle={{ padding: 20, gap: 14 }}>
-      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>{owner ? 'Items' : 'Manage'}</T><Btn label="Back" onPress={nav.back} /></Row>
+      <PageHead title={owner ? 'Items' : 'Manage'} onBack={nav.back} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {links.map(([title, sub, to]) => {
           const kind = to && to.name === 'list' ? to.kind : undefined;
@@ -111,7 +112,7 @@ export function Settings({ nav }: { nav: Nav }) {
   const ready = owner ? code.length === 0 || code.length === 6 : code.length === 6 && !!place.trim() && !!who.trim();
   return (
     <ScrollView refreshControl={usePull()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 16 }}>
-      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Settings</T><Btn label="Back" onPress={nav.back} /></Row>
+      <PageHead title="Settings" onBack={nav.back} />
       <Group title="Shop">
         {signedIn() ? (<>
           <Line title={getMeta('name') || (owner ? 'Owner' : 'Worker')} sub={owner ? 'Owner' : getMeta('branchName') || 'No branch'} />

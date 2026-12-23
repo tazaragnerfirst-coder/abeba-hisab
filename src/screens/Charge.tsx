@@ -6,6 +6,7 @@ import { Sale, askPrice, cashOptions, dayAt, lineOf, shortDay, totals } from '..
 import { Cart, Nav } from '../nav';
 import { Btn, C, Card, Field, Num, Round, Row, Sheet, T, confirm, money, num } from '../ui';
 import { sync } from '../sync';
+import { PageHead } from '../wallet';
 
 export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: string }) {
   useData();
@@ -79,7 +80,7 @@ export default function Charge({ nav, cart, id }: { nav: Nav; cart: Cart; id: st
   if (paid !== null) return <Done amount={paid} />;
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
-      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Charge</T><Btn label="Back" onPress={nav.back} /></Row>
+      <PageHead title="Charge" onBack={nav.back} />
       {bill.length > 0 && <Row><Field label={way === 'credit' ? 'Who is it? (needed for credit)' : 'Who is it? (optional)'} placeholder="Red shirt" value={tag} onChangeText={(v) => cart.setTag(id, v)} maxLength={30} /></Row>}
       <Pressable accessibilityRole="button" onPress={() => setWhen(!when)}>
         <Card style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12 }}>

@@ -5,6 +5,7 @@ import { Nav } from '../nav';
 import { Cut, Entry, Paper } from '../receipt';
 import { dayReport, share, sms } from '../report';
 import { Btn, C, Row, T, money } from '../ui';
+import { PageHead } from '../wallet';
 
 /** Today's full report, laid out as a receipt. Tapping a sale opens its receipt. */
 export default function Report({ nav }: { nav: Nav }) {
@@ -18,10 +19,7 @@ export default function Report({ nav }: { nav: Nav }) {
 
   return (
     <ScrollView contentContainerStyle={{ padding: 20, gap: 14 }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <View><T size={14} color={C.muted}>{dateText(now)}</T><T size={26} bold>Daily report</T></View>
-        <Btn label="Close" onPress={nav.back} />
-      </Row>
+      <PageHead title="Daily report" sub={dateText(now)} onBack={nav.back} />
       <Paper>
         <View style={{ alignItems: 'center' }}>
           <T size={13} color={C.muted}>Cash you should have</T>

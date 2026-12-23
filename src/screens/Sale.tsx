@@ -6,6 +6,7 @@ import { Item, Line, askPrice, dateText, describe, lineOf as toLine, totals } fr
 import { Cart, Nav } from '../nav';
 import { Tabs } from '../slide';
 import { Btn, C, Card, Icon, NoteButton, Num, Round, Row, SearchBox, Sheet, T, confirm, money } from '../ui';
+import { PageHead } from '../wallet';
 
 const STEP = { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' } as const;
 
@@ -37,13 +38,7 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <Row style={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 12, justifyContent: 'space-between' }}>
-        <View>
-          <T size={14} color={C.muted}>{dateText(Date.now())}</T>
-          <T size={26} bold>New sale</T>
-        </View>
-        <Row><Calculator /><NoteButton onPress={() => nav.go({ name: 'notes' })} /><Btn label="Back" onPress={nav.back} /></Row>
-      </Row>
+      <View style={{ marginBottom: 12 }}><PageHead flush={0} title="New sale" sub={dateText(Date.now())} onBack={nav.back} right={<Row><Calculator /><NoteButton onPress={() => nav.go({ name: 'notes' })} /></Row>} /></View>
       <Row style={{ marginHorizontal: 20, alignItems: 'stretch' }}>
         <Pressable accessibilityRole="button" onPress={() => (wash.price ? setSheet('shower') : nav.go({ name: 'item', kind: 'shower', id: 'shower' }))} style={{ flex: 1 }}>
           <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 14 }}>

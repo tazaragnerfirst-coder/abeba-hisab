@@ -93,7 +93,7 @@ export default function OwnerApp() {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView edges={route.name === 'ownerHome' ? ['left', 'right'] : undefined} style={{ flex: 1, backgroundColor: route.name === 'ownerHome' ? W.dark : C.bg }}>
+      <SafeAreaView edges={route.name === 'ownerHome' ? ['left', 'right'] : ['left', 'right', 'bottom']} style={{ flex: 1, backgroundColor: route.name === 'ownerHome' ? W.dark : W.sheet }}>
         <StatusBar style="dark" />
         <DialogHost />
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>

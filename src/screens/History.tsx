@@ -8,6 +8,7 @@ import { Nav } from '../nav';
 import { Cut, Entry, Paper } from '../receipt';
 import { Tabs } from '../slide';
 import { Btn, C, Card, Field, Num, Row, T, money, num } from '../ui';
+import { PageHead } from '../wallet';
 
 type Range = 'today' | 'week' | 'month' | 'date';
 // remembered while the app is open, so coming back from a sale keeps the same period
@@ -57,7 +58,7 @@ export default function History({ nav }: { nav: Nav }) {
       keyExtractor={(day) => dayKey(day[0].at)}
       ListHeaderComponent={
         <View style={{ gap: 12 }}>
-          <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>History</T><Btn label="Close" onPress={nav.back} /></Row>
+          <PageHead title="History" onBack={nav.back} />
           <Tabs options={[['today', 'Today'], ['week', '7 days'], ['month', MONTHS[e.month - 1]], ['date', 'Pick date']] as const} value={range} onChange={setRange} />
           {range === 'date' && <Row><Field label="Year" keyboardType="number-pad" value={y} onChangeText={setY} /><Field label="Month (1-13)" keyboardType="number-pad" value={m} onChangeText={setM} /><Field label="Day" keyboardType="number-pad" value={d} onChangeText={setD} /></Row>}
           <Row>{(['all', 'cash', 'bank', 'telebirr'] as const).map((k) => <Btn key={k} kind={way === k ? 'on' : 'plain'} label={k === 'all' ? 'All' : k === 'cash' ? 'Cash' : k === 'bank' ? 'Bank' : 'Telebirr'} onPress={() => setWay(k)} style={{ flex: 1, paddingHorizontal: 6 }} />)}</Row>

@@ -8,6 +8,7 @@ import { Nav } from '../nav';
 import Photo from '../photo';
 import { sync } from '../sync';
 import { Fab, Btn, C, Card, Field, MoreMenu, Row, SearchBox, T, confirm, money, notify, num } from '../ui';
+import { PageHead } from '../wallet';
 
 const TITLE: Record<Kind, string> = { flower: 'Flowers', pot: 'Pots', supply: 'Supplies', extra: 'Shower prices', shower: 'Shower', asset: 'Shop assets' };
 
@@ -21,7 +22,7 @@ export function List({ nav, kind }: { nav: Nav; kind: Kind }) {
   return (
     <View style={{ flex: 1 }}>
     <ScrollView refreshControl={usePull()} contentContainerStyle={{ padding: 20, paddingBottom: 100, gap: 12 }}>
-      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>{TITLE[kind]}</T><Btn label="Back" onPress={nav.back} /></Row>
+      <PageHead title={TITLE[kind]} onBack={nav.back} />
       {items().filter((i) => i.kind === kind).length > 5 && <SearchBox value={q} onChange={setQ} />}
       {(kind === 'flower' || kind === 'pot' || kind === 'supply') && (
         <Row>{(['all', 'low', 'out'] as const).map((k) => <Btn key={k} kind={show === k ? 'on' : 'plain'} label={k === 'all' ? 'All' : k === 'low' ? 'Low' : 'Out'} onPress={() => setShow(k)} style={{ paddingHorizontal: 18 }} />)}</Row>
@@ -103,13 +104,7 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
   }];
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <T size={26} bold>{old ? 'Edit' : 'Add'}</T>
-        <Row style={{ gap: 8 }}>
-          <MoreMenu items={deleteMenu} />
-          <Btn label="Back" onPress={nav.back} />
-        </Row>
-      </Row>
+      <PageHead title={old ? 'Edit' : 'Add'} onBack={nav.back} right={<MoreMenu items={deleteMenu} />} />
       {(kind === 'flower' || kind === 'pot' || kind === 'supply') && <Photo value={photo} onChange={setPhoto} square />}
       <Row><Field label="Name" value={name} onChangeText={setName} /></Row>
       <Row>

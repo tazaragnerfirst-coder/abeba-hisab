@@ -6,6 +6,7 @@ import { branchesOf, Member } from '../account-logic';
 import { branchPrice, getMeta, items, setBranchPrice, useData } from '../db';
 import { Nav } from '../nav';
 import { Btn, C, Card, Field, Row, T, confirm, notify, num } from '../ui';
+import { PageHead } from '../wallet';
 
 const phoneOf = (m: Member) => `+251 ${m.phone}`;
 
@@ -20,7 +21,7 @@ export default function Branches({ nav }: { nav: Nav }) {
 
   return (
     <ScrollView refreshControl={usePull()} contentContainerStyle={{ padding: 20, gap: 12 }}>
-      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>Branches</T><Btn label="Back" onPress={nav.back} /></Row>
+      <PageHead title="Branches" onBack={nav.back} />
       <Card style={{ gap: 4 }}><T size={13} color={C.muted}>Shop code (give it to a new worker)</T><T size={30} bold style={{ letterSpacing: 4 }}>{getMeta('shop') ?? ''}</T></Card>
       {pending.map((m) => (
         <Card key={m.uid} style={{ gap: 8, borderWidth: 2, borderColor: C.orange }}>
@@ -53,7 +54,7 @@ export function Branch({ nav, id }: { nav: Nav; id: string }) {
   };
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 20, gap: 12 }}>
-      <Row style={{ justifyContent: 'space-between' }}><T size={26} bold>{b?.name ?? 'Branch'}</T><Btn label="Back" onPress={nav.back} /></Row>
+      <PageHead title={b?.name ?? 'Branch'} onBack={nav.back} />
       <T size={18} bold>Shower and extras prices</T>
       <T color={C.muted}>Only for this branch.</T>
       {priced.map((i) => <Row key={i.id}><Field label={i.name} keyboardType="number-pad" value={prices[i.id] ?? ''} onChangeText={(v) => setPrices((p) => ({ ...p, [i.id]: v }))} /></Row>)}

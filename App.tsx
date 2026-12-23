@@ -117,7 +117,7 @@ function WorkerApp() {
   };
   return (
     <SafeAreaProvider>
-      <SafeAreaView edges={route.name === 'today' ? ['left', 'right'] : undefined} style={{ flex: 1, backgroundColor: route.name === 'today' ? W.dark : C.bg }}>
+      <SafeAreaView edges={route.name === 'today' ? ['left', 'right'] : ['left', 'right', 'bottom']} style={{ flex: 1, backgroundColor: route.name === 'today' ? W.dark : W.sheet }}>
         <StatusBar style="dark" />
         <DialogHost />
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
