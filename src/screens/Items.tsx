@@ -7,7 +7,7 @@ import { Item, Kind, askPrice, dateText, timeText } from '../logic';
 import { Nav } from '../nav';
 import Photo from '../photo';
 import { sync } from '../sync';
-import { Fab, Btn, C, Card, Field, MoreMenu, Row, SearchBox, T, confirm, money, notify, num } from '../ui';
+import { Fab, Btn, C, Card, Field, MoreMenu, Popup, Row, SearchBox, T, confirm, money, notify, num } from '../ui';
 import { PageHead } from '../wallet';
 
 const TITLE: Record<Kind, string> = { flower: 'Flowers', pot: 'Pots', supply: 'Supplies', extra: 'Shower prices', shower: 'Shower', asset: 'Shop assets' };
@@ -17,6 +17,15 @@ export function List({ nav, kind }: { nav: Nav; kind: Kind }) {
   const [q, setQ] = useState('');
   const [show, setShow] = useState<'all' | 'low' | 'out'>('all');
   const lowAt = settings().lowAt;
+  const [pricing, setPricing] = useState<Item>();
+  const [newPrice, setNewPrice] = useState('');
+  const savePrice = () => {
+    if (!num(newPrice)) return notify('Enter a price');
+    const latest = get('items', pricing!.id)!;
+    put('items', { ...latest, price: num(newPrice) });
+    sync();
+    setPricing(undefined);
+  };
   const stocked = (i: Item) => i.kind !== 'asset' && i.kind !== 'shower' && i.kind !== 'extra';
   const list = items().filter((i) => (i.kind === kind || (kind === 'extra' && i.kind === 'shower')) && i.name.toLowerCase().includes(q.trim().toLowerCase()) && (show === 'all' || (stocked(i) && (show === 'out' ? i.qty <= 0 : i.qty > 0 && i.qty <= lowAt)))).sort((a, b) => (a.kind === 'shower' ? -1 : b.kind === 'shower' ? 1 : a.name.localeCompare(b.name)));
   return (
@@ -36,13 +45,23 @@ export function List({ nav, kind }: { nav: Nav; kind: Kind }) {
               <T size={17} bold>{i.name}</T>
               <T size={13} color={stocked(i) && i.qty <= lowAt ? C.red : C.muted}>{i.kind === 'asset' ? `${i.qty} · ${i.condition ?? 'OK'}` : i.kind === 'shower' ? 'Per person' : i.qty <= 0 ? 'Out of stock' : `${i.qty} left${i.qty <= lowAt ? ' · low' : ''}`}</T>
             </View>
-            {i.kind !== 'asset' && <T size={17} bold>{i.price ? money(i.price) : 'No price'}</T>}
+            {i.kind === 'asset' ? null : i.price ? <T size={17} bold>{money(i.price)}</T>
+              // shower and extra prices belong to a branch, so the owner cannot set them
+              : OWNER && (i.kind === 'shower' || i.kind === 'extra') ? <T size={17} bold>No price</T>
+              : <Btn label="Set price" onPress={() => { setNewPrice(''); setPricing(i); }} style={{ paddingHorizontal: 14, borderWidth: 1, borderColor: C.orange }} />}
           </Card>
         </Pressable>
       ))}
       {kind === 'asset' && <Btn label="Count assets" onPress={() => nav.go({ name: 'count', tab: 'asset' })} />}
     </ScrollView>
     <Fab label={`Add ${kind}`} onPress={() => nav.go({ name: 'item', kind })} />
+    {pricing && (
+      <Popup close={() => setPricing(undefined)}>
+        <T size={17} bold>{pricing.name}</T>
+        <Row><Field label={kind === 'extra' ? 'Price' : 'Minimum price'} keyboardType="number-pad" value={newPrice} onChangeText={setNewPrice} autoFocus /></Row>
+        <Btn kind="main" label="Save" onPress={savePrice} />
+      </Popup>
+    )}
     </View>
   );
 }
