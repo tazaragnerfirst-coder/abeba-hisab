@@ -144,7 +144,7 @@ export function WalletTop({ hello, line, amount, chips, menu, pill, parts }: { h
             <View style={{ height: 120, marginTop: 2 }}>
               <Arcs parts={parts} total={amount} />
               <View style={{ position: 'absolute', left: 130, top: 8, flexDirection: 'row', gap: 6 }}>{chips}</View>
-              <View style={{ position: 'absolute', left: 60, right: 0, bottom: -Math.round(asize * 0.2), flexDirection: 'row', alignItems: 'baseline' }}>
+              <View style={{ position: 'absolute', left: 0, right: 0, bottom: -Math.round(asize * 0.2), flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center' }}>
                 <T size={asize} bold style={{ letterSpacing: -2.5, includeFontPadding: false }} lines={1}>{text}</T>
                 {cents > 0 && <T size={22} bold color={W.soft} style={{ marginLeft: 3 }}>{`.${String(cents).padStart(2, '0')}`}</T>}
               </View>
