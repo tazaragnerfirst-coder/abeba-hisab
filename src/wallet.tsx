@@ -149,7 +149,7 @@ export function WalletTop({ hello, line, amount, chips, menu, pill, parts }: { h
                 {cents > 0 && <T size={22} bold color={W.soft} style={{ marginLeft: 3 }}>{`.${String(cents).padStart(2, '0')}`}</T>}
               </View>
             </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 2, marginTop: 14 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 14, rowGap: 2, marginTop: 14 }}>
               {parts.map((pt) => (
                 <View key={pt.label} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: pt.color }} />
