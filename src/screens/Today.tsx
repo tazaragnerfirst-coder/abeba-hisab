@@ -13,7 +13,7 @@ import { dayReport, handover, lowStock, share, sms } from '../report';
 import { sync } from '../sync';
 import { Btn, C, Card, Field, Icon, Popup, Row, T, confirm, money, num } from '../ui';
 import { usePill } from '../status';
-import { Band, ChartCard, Chip, DropMenu, Ico, ItemsBlock, ListRow, Sheet2, StatusPill, Tile, W, WalletTop } from '../wallet';
+import { moneyC, Band, ChartCard, Chip, DropMenu, Ico, ItemsBlock, ListRow, Sheet2, StatusPill, Tile, W, WalletTop } from '../wallet';
 
 export default function Today({ nav }: { nav: Nav }) {
   useData();
@@ -77,7 +77,7 @@ export default function Today({ nav }: { nav: Nav }) {
         <Btn label={viaSms ? 'Back' : 'Close'} onPress={() => (viaSms ? setViaSms(false) : setHand(false))} />
       </Popup>
       <Sheet2>
-        <ItemsBlock tiles={tiles} side={(w) => <ChartCard width={w} title="This Week" sub={`Today ${money(s.total)}`} big={money(weekTotal)} pct={change(weekTotal, lastWeek)} values={week} />} />
+        <ItemsBlock tiles={tiles} side={(w) => <ChartCard width={w} title="This Week" sub={`Today ${moneyC(s.total)}`} big={moneyC(weekTotal)} pct={change(weekTotal, lastWeek)} values={week} />} />
         <ClockWarning />
         <SyncStrip issuesOnly />
         {open > 0 && <Btn label={`${open} bill(s) not charged yet`} onPress={() => nav.go({ name: 'sale' })} />}

@@ -236,7 +236,7 @@ export const NoteButton = ({ onPress }: { onPress: () => void }) => (
 
 export const s = StyleSheet.create({
   round: { width: 48, height: 48, borderRadius: 24, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' },
-  card: { backgroundColor: C.card, borderRadius: 28, padding: 18, elevation: 2 },
+  card: { backgroundColor: C.card, borderRadius: 28, padding: 18 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   btn: { minHeight: 52, borderRadius: 26, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
   main: { backgroundColor: C.orange, borderColor: C.orange, minHeight: 58, borderRadius: 29 },

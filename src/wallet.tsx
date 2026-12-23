@@ -33,6 +33,8 @@ const ICONS: Record<string, Def> = {
   edit: { d: ['M4 20h4L19 9a2.800 2.800 0 0 0-4-4L4 16zM13.500 6.500l4 4'] },
   stock: { d: ['M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9'] },
   check: { d: ['M5 12.500l4.500 4.500L19 7.500'] },
+  trendUp: { d: ['M3 17l6-6 4 4 8-8M15 7h6v6'] },
+  trendDown: { d: ['M3 7l6 6 4-4 8 8M15 17h6v-6'] },
   download: { d: ['M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14'] },
 };
 export function Ico({ name, size = 22, color = W.dark, sw = 1.8 }: { name: keyof typeof ICONS | string; size?: number; color?: string; sw?: number }) {
@@ -84,19 +86,6 @@ export function StatusPill({ mode, onPress }: { mode: PillMode; onPress?: () => 
   );
 }
 
-/** Masked shop code with an eye to show it. */
-function CodeRow() {
-  const [show, setShow] = useState(false);
-  const code = getMeta('shop');
-  if (!code) return null;
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={show ? 'Hide shop code' : 'Show shop code'} onPress={() => setShow(!show)} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 7, height: 26, paddingHorizontal: 10 }}>
-      <T size={12} bold color={W.soft} style={{ letterSpacing: 2 }}>{show ? code : `••••${code.slice(-3)}`}</T>
-      <Ico name={show ? 'eyeOff' : 'eye'} size={16} color={W.soft} sw={2} />
-    </Pressable>
-  );
-}
-
 /** Lilac top: greeting, burger, shop code, chips, the big number, and the status pill hanging from its edge. */
 export type Part = { label: string; amount: number; color: string };
 const ARC_R = [107, 92, 77];
@@ -138,7 +127,6 @@ export function WalletTop({ hello, line, amount, chips, menu, pill, parts }: { h
             <Ico name="burger" size={24} sw={2} />
           </Pressable>
         </View>
-        <View style={{ alignItems: 'flex-end', marginRight: -10, marginTop: 4 }}><CodeRow /></View>
         {parts ? (
           <>
             <View style={{ height: 120, marginTop: 2 }}>
@@ -183,8 +171,8 @@ export const Chip = ({ children, onPress }: { children: ReactNode; onPress?: () 
 export function Band({ left, mid, right }: { left: { label: string; icon: string; badge?: number; onPress: () => void }; mid: { label: string; icon: string; onPress: () => void }; right: { label: string; icon: string; onPress: () => void } }) {
   const big = (b: { label: string; icon: string; badge?: number; onPress: () => void }) => (
     <Pressable key={b.label} accessibilityRole="button" onPress={b.onPress} style={({ pressed }) => [{ flex: 1, height: 54, borderRadius: 18, backgroundColor: W.band, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }, pressed && { opacity: 0.7 }]}>
-      <Ico name={b.icon} color="#FFFFFF" size={22} />
       <T size={16} bold color="#FFFFFF">{b.label}</T>
+      <Ico name={b.icon} color="#FFFFFF" size={22} />
       {!!b.badge && <View style={{ position: 'absolute', right: -4, top: -6, minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: '#E5484D', borderWidth: 2, borderColor: W.dark, alignItems: 'center', justifyContent: 'center' }}><T size={12} bold color="#FFFFFF">{b.badge}</T></View>}
     </Pressable>
   );
@@ -205,9 +193,9 @@ export function Sheet2({ children, style }: { children: ReactNode; style?: Style
   return (
     <View style={[{ backgroundColor: W.sheet, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingTop: 36, paddingHorizontal: 16, paddingBottom: bottom + 24, gap: 14, minHeight: 420 }, style]}>
       <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, alignItems: 'center' }}>
-        <View style={{ width: 80, height: 13, alignItems: 'center' }}>
-          <Svg width={80} height={13} style={{ position: 'absolute', left: 0, top: 0 }}><Path d="M0 0 A6 6 0 0 1 6 6 A7 7 0 0 0 13 13 L67 13 A7 7 0 0 0 74 6 A6 6 0 0 1 80 0 Z" fill={W.dark} /></Svg>
-          <View style={{ marginTop: 4, width: 28, height: 3, borderRadius: 2, backgroundColor: '#8A8A90' }} />
+        <View style={{ width: 56, height: 9, alignItems: 'center' }}>
+          <Svg width={56} height={9} style={{ position: 'absolute', left: 0, top: 0 }}><Path d="M0 0 A4 4 0 0 1 4 4 A5 5 0 0 0 9 9 L47 9 A5 5 0 0 0 52 4 A4 4 0 0 1 56 0 Z" fill={W.dark} /></Svg>
+          <View style={{ marginTop: 3, width: 26, height: 3, borderRadius: 2, backgroundColor: '#8A8A90' }} />
         </View>
       </View>
       {children}
@@ -246,7 +234,7 @@ export function ItemsBlock({ tiles, side }: { tiles: Tile[]; side: (width: numbe
     <View style={{ width: full, overflow: 'hidden' }}>
       <View style={{ flexDirection: 'row', gap: 10, width: full * 3, alignItems: 'flex-start' }}>
         <Animated.View style={{ width: blockW }}>
-          <T size={14} bold style={{ marginLeft: 2, marginBottom: 9 }}>Items</T>
+          <T size={13} bold style={{ marginLeft: 2, marginBottom: 9 }}>Items</T>
           <View style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, !open && { height: 2 * TILE_H + 6, overflow: 'hidden' }]}>
             {shown.map(tileView)}
             {arrow}
@@ -263,7 +251,13 @@ export function Spark({ values, width, height = 62 }: { values: number[]; width:
   const v = values.length > 1 ? values : [0, 0];
   const max = Math.max(1, ...v), min = Math.min(0, ...v);
   const pts = v.map((y, i) => [(i / (v.length - 1)) * width, height - 4 - ((y - min) / (max - min || 1)) * (height - 8)] as const);
-  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  const lo = height - 2;
+  const line = pts.map(([x, y], i) => {
+    if (!i) return `M${x.toFixed(1)} ${y.toFixed(1)}`;
+    const [x0, y0] = pts[i - 1], [xa, ya] = pts[i - 2] ?? pts[i - 1], [xb, yb] = pts[i + 1] ?? pts[i];
+    const c1y = Math.min(lo, Math.max(2, y0 + (y - ya) / 6)), c2y = Math.min(lo, Math.max(2, y - (yb - y0) / 6));
+    return `C${(x0 + (x - xa) / 6).toFixed(1)} ${c1y.toFixed(1)} ${(x - (xb - x0) / 6).toFixed(1)} ${c2y.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+  }).join(' ');
   return (
     <Svg width={width} height={height}>
       <Defs><LinearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#6FA23A" stopOpacity={0.38} /><Stop offset="1" stopColor="#6FA23A" stopOpacity={0} /></LinearGradient></Defs>
@@ -277,13 +271,13 @@ export function Spark({ values, width, height = 62 }: { values: number[]; width:
 export function ChartCard({ title, sub, big, pct, values, width }: { title: string; sub: string; big: string; pct: number | null; values: number[]; width: number }) {
   return (
     <View style={{ width }}>
-      <T size={14} bold style={{ marginLeft: 2, marginBottom: 9 }}>{title}</T>
+      <T size={13} bold style={{ marginLeft: 2, marginBottom: 9 }}>{title}</T>
       <View style={{ height: 2 * TILE_H + 6, backgroundColor: W.tile, borderRadius: 20, padding: 12, overflow: 'hidden' }}>
         <T size={12} color={W.mute} lines={1}>{sub}</T>
         <View style={{ marginTop: 6, marginHorizontal: -12 }}><Spark values={values} width={width} height={56} /></View>
         <View style={{ position: 'absolute', left: 12, right: 10, bottom: 10, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <T size={17} bold>{big}</T>
-          {pct !== null && <View style={{ backgroundColor: pct >= 0 ? '#4F7F20' : '#B3261E', borderRadius: 11, paddingVertical: 4, paddingHorizontal: 7 }}><T size={10} bold color="#FFFFFF">{pct >= 0 ? '+' : '−'}{Math.abs(pct)}%</T></View>}
+          {pct !== null && <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: pct >= 0 ? '#4F7F20' : '#B3261E', borderRadius: 11, paddingVertical: 4, paddingHorizontal: 7 }}><Ico name={pct >= 0 ? 'trendUp' : 'trendDown'} size={11} color="#FFFFFF" sw={2.6} /><T size={10} bold color="#FFFFFF">{pct >= 0 ? '+' : '−'}{Math.abs(pct)}%</T></View>}
         </View>
       </View>
     </View>
@@ -346,3 +340,10 @@ export function PageHead({ title, sub, onBack, right, flush = 20 }: { title: str
     </View>
   );
 }
+
+/** Whole birr, or two decimals when there are cents. */
+export const moneyC = (n: number) => {
+  const whole = String(Math.floor(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const cents = Math.round((Math.abs(n) - Math.floor(Math.abs(n))) * 100);
+  return `${n < 0 ? '-' : ''}${whole}${cents ? `.${String(cents).padStart(2, '0')}` : ''}`;
+};
