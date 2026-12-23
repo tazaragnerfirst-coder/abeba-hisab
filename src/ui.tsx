@@ -125,19 +125,19 @@ export function Popup({ visible = true, close, children, style }: { visible?: bo
 export const Sheet = Popup;
 
 /** A small "⋯" button. Risky actions (cancel, delete) wait inside it, in red, and are not shown on the page itself. */
-export function MoreMenu({ items }: { items: { label: string; note?: string; onPress: () => void }[] }) {
+export function MoreMenu({ items, icon, plain, label = 'More options' }: { items: { label: string; note?: string; calm?: boolean; onPress: () => void }[]; icon?: ReactNode; plain?: boolean; label?: string }) {
   const [open, setOpen] = useState(false);
   if (!items.length) return null;
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel="More options" hitSlop={8} onPress={() => setOpen(true)} style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }}>
-        <T size={22} bold color={C.muted}>⋯</T>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={() => setOpen(true)} style={{ width: plain ? 48 : 44, height: plain ? 48 : 44, borderRadius: 24, borderWidth: plain ? 0 : 1, borderColor: C.line, backgroundColor: plain ? '#FFFFFF' : C.card, alignItems: 'center', justifyContent: 'center' }}>
+        {icon ?? <T size={22} bold color={C.muted}>⋯</T>}
       </Pressable>
       {open && (
         <Sheet close={() => setOpen(false)}>
           {items.map((i) => (
             <Pressable key={i.label} accessibilityRole="button" onPress={() => { setOpen(false); setTimeout(i.onPress, 250); }} style={{ paddingVertical: 14 }}>
-              <T bold color={C.red}>{i.label}</T>
+              <T bold color={i.calm ? C.ink : C.red}>{i.label}</T>
               {!!i.note && <T size={13} color={C.muted}>{i.note}</T>}
             </Pressable>
           ))}
