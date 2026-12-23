@@ -11,7 +11,7 @@ import { signedIn } from '../sync';
 import { Btn, C, Card, Row, T, confirm, money } from '../ui';
 import Calculator from '../calculator';
 import { usePill } from '../status';
-import { moneyC, Band, ChartCard, Chip, DropMenu, ItemsBlock, ListRow, Sheet2, StatusPill, Tile, W, WalletTop, Ico } from '../wallet';
+import { moneyC, Band, ChartCard, Chip, DropMenu, ItemsBlock, Sheet2, StatusPill, Tile, W, WalletTop, Ico } from '../wallet';
 import { useState } from 'react';
 
 /** The owner's first screen: today at a glance, the last 7 days, and what needs attention. */
@@ -92,10 +92,17 @@ export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; 
       })()}
       <ClockWarning />
       <SyncStrip issuesOnly />
-      <T size={13} bold style={{ marginLeft: 2, marginTop: 4 }}>Money today</T>
-      {tiles.map(([label, v, bad]) => (
-        <ListRow key={label} icon={<Ico name={label.startsWith('Cash') ? 'coin' : label === 'Bank' ? 'store' : label === 'Telebirr' ? 'send' : 'warn'} size={22} />} title={label} right={money(v)} rightColor={bad ? C.red : undefined} />
-      ))}
+      <Card>
+        <T bold>Money today</T>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
+          {tiles.map(([label, v, bad]) => (
+            <View key={label} style={{ width: '48%', flexGrow: 1, backgroundColor: C.soft, borderRadius: 14, padding: 12 }}>
+              <T size={13} color={C.muted}>{label}</T>
+              <T size={19} bold color={bad ? C.red : C.ink}>{money(v)}</T>
+            </View>
+          ))}
+        </View>
+      </Card>
       {(() => {
         let list: { id: string; name: string }[] = [];
         try { list = JSON.parse(getMeta('branches') ?? '[]'); } catch { /* none yet */ }
