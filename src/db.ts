@@ -228,3 +228,9 @@ export const spaceInfo = (space: string): { sales: Sale[]; given: Record<string,
 /** Pending (unsent) changes on this phone. */
 export const pendingCount = () => db.getFirstSync<{ n: number }>('SELECT COUNT(*) AS n FROM docs WHERE dirty = 1')?.n ?? 0;
 export const markAllDirty = () => { stampStock(); db.runSync("UPDATE docs SET dirty = 1 WHERE updatedAt > 0 AND space IN ('own', 'cat')"); emit(); };
+
+export const syncedSaleIds = (space: string) => db.getAllSync<{ id: string }>("SELECT id FROM docs WHERE space = ? AND coll = 'sales' AND dirty = 0", space).map((r) => r.id);
+export function dropSales(space: string, ids: string[]) {
+  for (const id of ids) db.runSync("DELETE FROM docs WHERE space = ? AND coll = 'sales' AND id = ? AND dirty = 0", space, id);
+  if (ids.length) emit();
+}

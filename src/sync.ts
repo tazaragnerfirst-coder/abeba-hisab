@@ -1,6 +1,7 @@
 // Cloud copy through the Firebase REST API. Data goes under the shop: shops/{code}/catalog (shared) and shops/{code}/branches/{id}/docs (one branch).
 import config from '../config.json';
 import { backupDone, backupProgress } from './progress';
+import { prune } from './prune';
 import { Coll, Row, dirtyRows, getMeta, markClean, mergeRemote, setMeta } from './db';
 
 const HOUR = 3600000;
@@ -33,7 +34,7 @@ export async function token(): Promise<string> {
 }
 
 /** Where a space lives in the cloud: the collection that holds its documents, and the parent used for queries. */
-function spaceUrl(space: string) {
+export function spacePath(space: string) {
   if (space === 'cat') return { parent: shopPath(), cid: 'catalog' };
   const branch = space === 'own' ? getMeta('branch') : space;
   return { parent: `${shopPath()}/branches/${branch}`, cid: 'docs' };
@@ -59,7 +60,7 @@ export async function sync() {
       const big = rows.length >= 5; // a single sale is too small to announce
       let n = 0;
       for (const row of rows) {
-        const { parent, cid } = spaceUrl(row.space);
+        const { parent, cid } = spacePath(row.space);
         await call(`${parent}/${cid}/${row.coll}__${row.id}`, { method: 'PATCH', headers, body: JSON.stringify({ fields: { j: { stringValue: row.json }, u: { integerValue: String(row.updatedAt) } } }) });
         markClean(row);
         n++;
@@ -84,7 +85,7 @@ async function pullSpace(space: string, headers: Record<string, string>) {
   const full = now - Number(getMeta(fullKey) ?? 0) > 12 * HOUR;
   const seen = Math.min(Number(getMeta(key) ?? 0), now);
   const since = full ? Math.max(0, seen - 7 * 24 * HOUR) : seen;
-  const { parent, cid } = spaceUrl(space);
+  const { parent, cid } = spacePath(space);
   const r = await call(`${parent}:runQuery`, {
     method: 'POST', headers,
     body: JSON.stringify({ structuredQuery: { from: [{ collectionId: cid }], where: { fieldFilter: { field: { fieldPath: 'u' }, op: 'GREATER_THAN', value: { integerValue: String(since) } } } } }),
@@ -114,6 +115,7 @@ export async function pull() {
   try {
     const headers = { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' };
     for (const space of spacesToPull()) await pullSpace(space, headers);
+    await prune(headers);
   } catch { /* no internet: try again later */ } finally { work(-1); }
 }
 
