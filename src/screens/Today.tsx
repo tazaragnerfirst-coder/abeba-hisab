@@ -63,8 +63,8 @@ export default function Today({ nav }: { nav: Nav }) {
           {s.float > 0 && <Chip><T size={13} bold color={W.soft} style={{ marginLeft: 6 }}>Cash start {money(s.float)}</T></Chip>}
         </>}
       />
-      <Band left={{ label: 'Handover', icon: 'up', onPress: () => { setViaSms(false); setHand(true); } }} mid={{ label: 'New sale', icon: 'plus', onPress: () => nav.go({ name: 'sale' }) }} right={{ label: 'History', icon: 'clock', onPress: () => nav.go({ name: 'history' }) }} />
-      <DropMenu visible={menu} close={() => setMenu(false)} rows={[{ key: 'settings', title: 'Settings', sub: 'Shop, backup, alerts', icon: 'gear', onPress: () => nav.go({ name: 'settings' }) }]} />
+      <Band left={{ label: 'Shower', icon: 'shower', onPress: () => nav.go({ name: 'list', kind: 'extra' }) }} mid={{ label: 'New sale', icon: 'plus', onPress: () => nav.go({ name: 'sale' }) }} right={{ label: 'History', icon: 'clock', onPress: () => nav.go({ name: 'history' }) }} />
+      <DropMenu visible={menu} close={() => setMenu(false)} rows={[{ key: 'handover', title: 'Handover', sub: 'List, day report, SMS', icon: 'send', onPress: () => { setViaSms(false); setHand(true); } }, { key: 'settings', title: 'Settings', sub: 'Shop, backup, alerts', icon: 'gear', onPress: () => nav.go({ name: 'settings' }) }]} />
       <Popup visible={hand} close={() => setHand(false)}>
         <T size={22} bold>{viaSms ? 'Send by SMS' : 'Handover'}</T>
         {(viaSms
