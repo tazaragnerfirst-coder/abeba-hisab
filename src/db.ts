@@ -5,7 +5,7 @@ import * as SQLite from 'expo-sqlite';
 import { useSyncExternalStore } from 'react';
 import { Item, Line, Move, Note, Sale, Settings, dayKey } from './logic';
 
-type CatDoc = Pick<Item, 'id' | 'kind' | 'name' | 'price' | 'unit' | 'photo' | 'deleted'>;
+type CatDoc = Pick<Item, 'id' | 'kind' | 'name' | 'price' | 'unit' | 'photo' | 'deleted' | 'only'>;
 type StockDoc = { id: string; qty: number; sold: number; condition?: Item['condition']; since?: number; price?: number };
 type Colls = { items: Item; catalog: CatDoc; stock: StockDoc; sales: Sale; moves: Move; notes: Note; days: { id: string; float: number }; given: { id: string; at: number; amount: number }; counts: { id: string; at: number; kind: string; rows: { name: string; expected: number; counted: number; condition?: string }[] }; settings: Settings };
 export type Coll = keyof Colls;
@@ -60,7 +60,7 @@ export const newId = () => Date.now().toString(36) + Math.random().toString(36).
 const mergeItem = (c: CatDoc, stocks: StockDoc[]): Item => {
   const one = stocks.length === 1 ? stocks[0] : undefined;
   return {
-    id: c.id, kind: c.kind, name: c.name, unit: c.unit, photo: c.photo, deleted: c.deleted,
+    id: c.id, kind: c.kind, name: c.name, unit: c.unit, photo: c.photo, deleted: c.deleted, only: c.only,
     price: perBranchPrice(c.kind) ? (stocks.find((x) => x.price)?.price ?? 0) : c.price,
     qty: stocks.reduce((a, x) => a + x.qty, 0), sold: stocks.reduce((a, x) => a + x.sold, 0), condition: one?.condition, since: one?.since,
   };
@@ -74,10 +74,13 @@ const stocksOf = (id?: string): Map<string, StockDoc[]> => {
   return m;
 };
 
+/** An item made 'for this branch' is only seen in that branch (the owner sees it while that branch is in view). */
+const seenHere = (c: CatDoc) => !c.only || view.includes(c.only) || (view.includes('own') && getMeta('branch') === c.only);
+
 export function all<C extends Coll>(coll: C): Colls[C][] {
   if (coll === 'items') {
     const st = stocksOf();
-    return many<{ json: string }>("SELECT json FROM docs WHERE coll = 'catalog'").map((r) => { const c: CatDoc = JSON.parse(r.json); return mergeItem(c, st.get(c.id) ?? []); }) as Colls[C][];
+    return many<{ json: string }>("SELECT json FROM docs WHERE coll = 'catalog'").map((r) => JSON.parse(r.json) as CatDoc).filter(seenHere).map((c) => mergeItem(c, st.get(c.id) ?? [])) as Colls[C][];
   }
   if (coll === 'settings' || coll === 'catalog') return many<{ json: string }>('SELECT json FROM docs WHERE coll = ?', coll).map((r) => JSON.parse(r.json));
   const v = viewOf(coll);
@@ -110,7 +113,7 @@ export function put<C extends Coll>(coll: C, doc: Colls[C]) {
     const i = doc as Item;
     const per = perBranchPrice(i.kind);
     db.withTransactionSync(() => {
-      writeIfChanged('cat', 'catalog', clean({ id: i.id, kind: i.kind, name: i.name, price: per ? 0 : i.price, unit: i.unit, photo: i.photo, deleted: i.deleted }));
+      writeIfChanged('cat', 'catalog', clean({ id: i.id, kind: i.kind, name: i.name, price: per ? 0 : i.price, unit: i.unit, photo: i.photo, deleted: i.deleted, only: i.only }));
       if (home) writeIfChanged(home, 'stock', clean({ id: i.id, qty: i.qty, sold: i.sold, condition: i.condition, since: i.since, price: per ? i.price : undefined }));
     });
   } else write(spaceOf(coll), coll, doc as { id: string });

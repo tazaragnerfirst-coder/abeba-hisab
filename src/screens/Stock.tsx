@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import { getMeta, items, settings, stockByBranch, useData } from '../db';
+import { branchPrice, getMeta, items, scope, settings, stockByBranch, useData } from '../db';
 import { Item, timeText } from '../logic';
 import { Nav } from '../nav';
 import { usePull } from '../Pull';
@@ -19,7 +19,18 @@ export default function Stock({ nav }: { nav: Nav }) {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
   const [openId, setOpenId] = useState<string>();
   const names: Record<string, string> = (() => { try { return Object.fromEntries((JSON.parse(getMeta('branches') ?? '[]') as { id: string; name: string }[]).map((b) => [b.id, b.name])); } catch { return {}; } })();
-  const all = items().filter(tracked);
+  // where each item is counted: its own branch only if it was made for one, and an extra only where that branch has set its price
+  const spaces = scope().view.filter((sp) => names[sp]);
+  const cells = (i: Item): [string, number | null][] => {
+    const have = Object.fromEntries(stockByBranch(i.id));
+    return spaces.filter((sp) => !i.only || i.only === sp).map((sp): [string, number | null] => [sp, i.kind === 'extra' && !branchPrice(sp, i.id) ? null : have[sp] ?? 0]);
+  };
+  const counted = new Map<string, number>();
+  const all = items().filter(tracked).filter((i) => {
+    const c = cells(i).filter(([, q]) => q !== null);
+    counted.set(i.id, c.reduce((a, [, q]) => a + (q as number), 0));
+    return i.kind !== 'extra' || c.length > 0;
+  }).map((i) => ({ ...i, qty: counted.get(i.id) ?? 0 }));
   const out = all.filter((i) => i.qty <= 0), low = all.filter((i) => i.qty > 0 && i.qty <= lowAt);
   const rank = (i: Item) => (i.qty <= 0 ? 0 : i.qty <= lowAt ? 1 : 2);
   const shown = all
@@ -50,7 +61,7 @@ export default function Stock({ nav }: { nav: Nav }) {
       {shown.length === 0 && <T color={W.mute}>Nothing in this view.</T>}
       {shown.map((i) => {
         const open = openId === i.id;
-        const by = open ? stockByBranch(i.id).filter(([space]) => names[space]) : [];
+        const by = open ? cells(i) : [];
         const tag = i.qty <= 0 ? ['Out', '#FBE4E2', C.red] : i.qty <= lowAt ? ['Low', '#FBE3C2', '#6B3A00'] : null;
         return (
           <Pressable key={i.id} accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpenId(open ? undefined : i.id)} style={{ backgroundColor: W.row, borderRadius: 22, padding: 10, borderBottomWidth: 2, borderBottomColor: W.shade }}>
@@ -66,7 +77,7 @@ export default function Stock({ nav }: { nav: Nav }) {
                 {by.map(([space, qty]) => (
                   <View key={space} style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, paddingVertical: 6, paddingHorizontal: 8 }}>
                     <T size={10} bold color={W.mute} lines={1}>{names[space]}</T>
-                    <T size={15} bold color={qty <= 0 ? C.red : qty <= lowAt ? '#B35C00' : W.dark}>{Math.max(0, qty)}</T>
+                    {qty === null ? <T size={15} bold color={W.mute}>—</T> : <T size={15} bold color={qty <= 0 ? C.red : qty <= lowAt ? '#B35C00' : W.dark}>{Math.max(0, qty)}</T>}
                   </View>
                 ))}
               </View>

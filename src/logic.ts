@@ -1,6 +1,6 @@
 // Pure money / date rules. No React Native imports, so it can be tested with node.
 export type Kind = 'flower' | 'pot' | 'supply' | 'shower' | 'extra' | 'asset';
-export type Item = { id: string; kind: Kind; name: string; price: number; qty: number; sold: number; unit?: string; photo?: string; condition?: 'OK' | 'Damaged' | 'Missing'; since?: number; deleted?: boolean };
+export type Item = { id: string; kind: Kind; name: string; price: number; qty: number; sold: number; unit?: string; photo?: string; condition?: 'OK' | 'Damaged' | 'Missing'; since?: number; deleted?: boolean; only?: string };
 export type Line = { itemId: string; name: string; qty: number; ask: number; min: number; note?: string; was?: number };
 export type Sale = { id: string; at: number; lines: Line[]; agreed: number; received: number; change: 'returned' | 'left' | 'forgot'; method: 'cash' | 'telebirr' | 'bank'; returnedAt?: number; cancelledAt?: number; short?: number; shortPaidAt?: number; tag?: string; credit?: boolean; payments?: Payment[] };
 /** Money a customer paid later for a sale that was not paid in full. */

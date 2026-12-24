@@ -74,6 +74,10 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
   const [qty, setQty] = useState(old ? String(old.qty) : '');
   const [unit, setUnit] = useState(old?.unit ?? (kind === 'supply' ? 'sack 50kg' : ''));
   const [photo, setPhoto] = useState(old?.photo);
+  // a worker can make a new item for this branch only; later it can be opened to all branches
+  const myBranch = !OWNER ? getMeta('branch') || '' : '';
+  const canScope = !!myBranch && kind !== 'shower' && (!old || old.only === myBranch);
+  const [mine, setMine] = useState(old ? old.only === myBranch : !!myBranch);
   const [condition, setCondition] = useState<NonNullable<Item['condition']>>(old?.condition ?? 'OK');
   const [moved, setMoved] = useState('');
   const [damage, setDamage] = useState(false);
@@ -100,7 +104,7 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
     if ((kind === 'shower' || kind === 'extra') && !num(price)) return notify('Enter a price');
     const now = id ? get('items', id) : undefined; // latest stock, in case it changed while open
     if (now && qty !== String(old!.qty) && num(qty) !== now.qty) adjustStock(now, num(qty), 'Typed by hand');
-    put('items', { id: id ?? newId(), kind, name: name.trim(), price: num(price), qty: now && qty === String(old!.qty) ? now.qty : num(qty), sold: now?.sold ?? 0, unit: unit.trim() || undefined, photo, condition: kind === 'asset' ? condition : undefined, since: kind === 'asset' ? now?.since ?? Date.now() : undefined });
+    put('items', { id: id ?? newId(), kind, name: name.trim(), price: num(price), qty: now && qty === String(old!.qty) ? now.qty : num(qty), sold: now?.sold ?? 0, unit: unit.trim() || undefined, photo, condition: kind === 'asset' ? condition : undefined, since: kind === 'asset' ? now?.since ?? Date.now() : undefined, only: canScope ? (mine ? myBranch : undefined) : old?.only });
     sync();
     nav.back();
   };
@@ -126,6 +130,15 @@ export function Edit({ nav, kind, id }: { nav: Nav; kind: Kind; id?: string }) {
       <PageHead title={old ? 'Edit' : 'Add'} onBack={nav.back} right={<MoreMenu items={deleteMenu} />} />
       {(kind === 'flower' || kind === 'pot' || kind === 'supply') && <Photo value={photo} onChange={setPhoto} square />}
       <Row><Field label="Name" value={name} onChangeText={setName} /></Row>
+      {canScope && (
+        <Row style={{ gap: 8, alignItems: 'center' }}>
+          {([[true, 'For this branch'], [false, 'For all branches']] as const).map(([v, label]) => (
+            <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: mine === v }} onPress={() => setMine(v)} style={{ borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: mine === v ? C.ink : '#fff', borderWidth: 1, borderColor: mine === v ? C.ink : C.line }}>
+              <T size={13} bold color={mine === v ? '#fff' : C.ink}>{label}</T>
+            </Pressable>
+          ))}
+        </Row>
+      )}
       <Row>
         {hasPrice && <Field label={kind === 'flower' || kind === 'pot' || kind === 'supply' ? 'Minimum price (optional)' : 'Price'} keyboardType="number-pad" value={price} onChangeText={setPrice} />}
         {hasQty && !OWNER && <Field label="Quantity" keyboardType="number-pad" value={qty} onChangeText={setQty} />}
