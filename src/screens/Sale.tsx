@@ -1,4 +1,4 @@
-import { useDeferredValue, useState } from 'react';
+import { useDeferredValue, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, View } from 'react-native';
 import Calculator from '../calculator';
 import { getMeta, items, setMeta, settings, useData } from '../db';
@@ -10,7 +10,7 @@ import { PageHead } from '../wallet';
 
 const STEP = { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' } as const;
 
-export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
+export default function Sale({ nav, cart, showerAsk }: { nav: Nav; cart: Cart; showerAsk?: number }) {
   useData();
   const [tab, setTab] = useState<'flower' | 'pot' | 'supply'>('flower');
   const [q, setQ] = useState('');
@@ -20,6 +20,13 @@ export default function Sale({ nav, cart }: { nav: Nav; cart: Cart }) {
   const all = items();
   const { markup } = settings();
   const wash = all.find((i) => i.id === 'shower')!;
+  // the Shower button on Home opens this page with the shower box already up (this page stays mounted, so watch for a new request)
+  const handled = useRef(0);
+  useEffect(() => {
+    if (!showerAsk || showerAsk === handled.current) return;
+    handled.current = showerAsk;
+    if (wash.price) setSheet('shower'); else nav.go({ name: 'item', kind: 'shower', id: 'shower' });
+  }, [showerAsk]);
   const search = q.trim().toLowerCase();
   // while searching, look through flowers, pots and supplies together
   // the white marker moves at once; the cards below follow a moment later

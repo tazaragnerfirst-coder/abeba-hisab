@@ -122,7 +122,7 @@ function WorkerApp() {
         <DialogHost />
         <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
           <View style={{ flex: 1 }}>
-            <View style={{ flex: 1, display: route.name === 'sale' ? 'flex' : 'none' }}><Sale nav={nav} cart={cart} /></View>
+            <View style={{ flex: 1, display: route.name === 'sale' ? 'flex' : 'none' }}><Sale nav={nav} cart={cart} showerAsk={route.name === 'sale' ? route.shower : undefined} /></View>
             {route.name !== 'sale' && <Slide key={`${stack.length}${route.name}`} dir={dir}>{screen()}</Slide>}
           </View>
         </KeyboardAvoidingView>
