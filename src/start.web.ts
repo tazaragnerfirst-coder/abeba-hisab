@@ -11,11 +11,12 @@ const show = (why: string) => {
 
 // On the web the database engine loads in the background; wait for it before the app starts.
 export const start = () => {
+  let running = false;
   const hint = !window.crossOriginIsolated ? ' (page is not cross-origin isolated: open it in Safari or Chrome, not in a private window, and reload once)' : '';
   const timer = setTimeout(() => show(`The database did not load in 20 seconds.${hint}`), 20000);
-  window.addEventListener('error', (e) => show(`${e.message}${hint}`));
+  window.addEventListener('error', (e) => { if (!running) show(`${e.message}${hint}`); });
   openDatabaseAsync('abeba.db')
     .then(() => import('../App'))
-    .then((m) => { clearTimeout(timer); registerRootComponent(m.default); })
+    .then((m) => { clearTimeout(timer); running = true; registerRootComponent(m.default); })
     .catch((e) => { clearTimeout(timer); show(`${e instanceof Error ? e.message : String(e)}${hint}`); });
 };

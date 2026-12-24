@@ -9,19 +9,31 @@ let raw: any;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const STORE = 'abeba-web';
 
-const idb = (): Promise<IDBDatabase> => new Promise((ok, fail) => {
+// One connection for the whole page. If the browser's store hangs (it sometimes does on iPhone Safari), the page starts without it
+// after 3 seconds and fills itself from the cloud; the stored copy is then left alone so nothing good is overwritten.
+let conn: Promise<IDBDatabase> | undefined;
+let storeOk = true;
+const idb = (): Promise<IDBDatabase> => (conn ??= new Promise((ok, fail) => {
   const r = indexedDB.open(STORE, 1);
   r.onupgradeneeded = () => r.result.createObjectStore('files');
-  r.onsuccess = () => ok(r.result);
+  r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); conn = undefined; }; ok(r.result); };
   r.onerror = () => fail(r.error);
-});
+  r.onblocked = () => fail(new Error('blocked'));
+})).catch((e) => { conn = undefined; throw e; });
 const load = async (name: string): Promise<Uint8Array | undefined> => {
-  try {
+  const read = (async () => {
     const d = await idb();
-    return await new Promise((ok) => { const g = d.transaction('files').objectStore('files').get(name); g.onsuccess = () => ok(g.result); g.onerror = () => ok(undefined); });
-  } catch { return undefined; }
+    return await new Promise<Uint8Array | undefined>((ok) => { const g = d.transaction('files').objectStore('files').get(name); g.onsuccess = () => ok(g.result); g.onerror = () => ok(undefined); });
+  })();
+  const gaveUp = new Promise<'late'>((ok) => setTimeout(() => ok('late'), 3000));
+  try {
+    const got = await Promise.race([read, gaveUp]);
+    if (got === 'late') { storeOk = false; return undefined; }
+    return got;
+  } catch { storeOk = false; return undefined; }
 };
 const save = (name: string) => {
+  if (!storeOk) return;
   clearTimeout(timer);
   timer = setTimeout(async () => {
     try { const d = await idb(); d.transaction('files', 'readwrite').objectStore('files').put(raw.export(), name); } catch { /* the cloud still has everything */ }
