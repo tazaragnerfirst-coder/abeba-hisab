@@ -37,9 +37,12 @@ export default function Manage({ nav, owner }: { nav: Nav; owner?: boolean }) {
     ['Damaged', 'Dried and broken items with photos', { name: 'damaged' }],
     ['Edit prices and stock', 'Change price or number left fast', { name: 'editAll' }],
     ['Settings', 'Asking price, backup', { name: 'settings' }],
+    ['Stock', 'What is left in every branch', { name: 'stock' }],
   ];
   // the owner has Settings as its own tab; counting, damage and asset checks belong to the branch workers; shower prices are set per branch
-  const links = owner ? rows.filter(([t]) => !['Settings', 'Shower prices', 'Stock count', 'Damaged', 'Shop assets', 'Edit prices and stock'].includes(t)) : rows;
+  const lowAt = settings().lowAt;
+  const needs = items().filter((i) => ['flower', 'pot', 'supply', 'extra'].includes(i.kind) && i.qty <= lowAt);
+  const links = owner ? rows.filter(([t]) => !['Settings', 'Shower prices', 'Stock count', 'Damaged', 'Shop assets', 'Edit prices and stock'].includes(t)) : rows.filter(([t]) => t !== 'Stock');
   return (
     <ScrollView refreshControl={usePull()} contentContainerStyle={{ padding: 20, gap: 14 }}>
       <PageHead title={owner ? 'Items' : 'Manage'} onBack={nav.back} />
@@ -51,7 +54,7 @@ export default function Manage({ nav, owner }: { nav: Nav; owner?: boolean }) {
             <Pressable key={title} accessibilityRole="button" onPress={() => to && nav.go(to)} style={{ width: '48%', flexGrow: 1 }}>
               <Card style={{ gap: 4, minHeight: 92, justifyContent: 'space-between' }}>
                 <T size={14} color={C.muted}>{title}</T>
-                {count !== undefined ? <T size={30} bold>{count}</T> : <T size={13} color={C.muted}>{sub}</T>}
+                {count !== undefined ? <T size={30} bold>{count}</T> : title === 'Stock' ? <T size={13} bold color={needs.length ? C.red : C.muted}>{needs.length ? `${needs.filter((i) => i.qty <= 0).length} out · ${needs.filter((i) => i.qty > 0).length} low` : 'All fine'}</T> : <T size={13} color={C.muted}>{sub}</T>}
               </Card>
             </Pressable>
           );

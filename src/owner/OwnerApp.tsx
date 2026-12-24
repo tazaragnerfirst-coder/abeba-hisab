@@ -14,6 +14,7 @@ import { C, DialogHost, T, ToastPill } from '../ui';
 import { W } from '../wallet';
 import History from '../screens/History';
 import SaleView from '../screens/SaleView';
+import Stock from '../screens/Stock';
 import Manage, { Settings } from '../screens/Manage';
 import { Edit, List } from '../screens/Items';
 import Count from '../screens/Count';
@@ -26,7 +27,7 @@ import { setScope } from '../db';
 
 const HOME: Route = { name: 'ownerHome' };
 const ROOTS = ['ownerHome'];
-const CHIPS = ['ownerHome', 'history', 'manage', 'ownerReports'];
+const CHIPS = ['ownerHome', 'history', 'manage', 'ownerReports', 'stock'];
 export default function OwnerApp() {
   useData();
   const [opened, setOpened] = useState(false); // after creating the shop the owner first sees the shop code
@@ -86,6 +87,7 @@ export default function OwnerApp() {
       case 'notes': return <Notes nav={nav} />;
       case 'note': return <NoteEdit key={route.id ?? 'new'} nav={nav} id={route.id} />;
       case 'damaged': return <Damaged nav={nav} />;
+      case 'stock': return <Stock nav={nav} />;
       case 'count': return <Count nav={nav} tab={route.tab} />;
       default: return null;
     }
