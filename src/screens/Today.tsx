@@ -44,11 +44,10 @@ export default function Today({ nav }: { nav: Nav }) {
     { key: 'notes', label: 'Notes', icon: 'note', bg: '#F7E2A6', fg: '#4A3500', onPress: () => nav.go({ name: 'notes' }) },
     { key: 'calc', label: 'Calculator', icon: 'calc', bg: '#E4E0F2', fg: '#2A2540', wrap: (make) => <Calculator trigger={(show) => make(show)} /> },
     { key: 'manage', label: 'Manage', icon: 'sliders', bg: '#CFE0F0', fg: '#1B2F44', onPress: () => nav.go({ name: 'manage' }) },
-    { key: 'edit', label: 'Edit', icon: 'edit', bg: '#F3C9D0', fg: '#3A1F26', onPress: () => nav.go({ name: 'editAll' }) },
     { key: 'stockin', label: 'Stock in', icon: 'stock', bg: '#FBE3C2', fg: '#6B3A00', onPress: () => nav.go({ name: 'stockIn' }) },
     { key: 'count', label: 'Count', icon: 'count', bg: '#DCEBD0', fg: '#1F3A12', onPress: () => nav.go({ name: 'count', tab: 'flower' }) },
     { key: 'damaged', label: 'Damaged', icon: 'warn', bg: '#FBE4E2', fg: '#B3261E', onPress: () => nav.go({ name: 'damaged' }) },
-    { key: 'change', label: 'Change', icon: 'coin', bg: '#D3E9EC', fg: '#12363B', onPress: () => setFloat(float === null ? String(s.float) : null) },
+    { key: 'change', label: 'Cash start', icon: 'coin', bg: '#D3E9EC', fg: '#12363B', onPress: () => setFloat(float === null ? String(s.float) : null) },
   ];
 
   const live = sales.filter((x) => !x.cancelledAt && dayKey(x.at) === key);
@@ -61,7 +60,7 @@ export default function Today({ nav }: { nav: Nav }) {
         pill={pill.mode ? <StatusPill mode={pill.mode} onPress={pill.press} /> : null}
         chips={<>
           <Chip><View style={{ width: 20, height: 20, borderRadius: 6, backgroundColor: W.dark, alignItems: 'center', justifyContent: 'center' }}><T size={11} bold color="#FFFFFF">Br</T></View><T size={13} bold color={W.soft}>ETB</T></Chip>
-          {s.float > 0 && <Chip><T size={13} bold color={W.soft} style={{ marginLeft: 6 }}>Change {money(s.float)}</T></Chip>}
+          {s.float > 0 && <Chip><T size={13} bold color={W.soft} style={{ marginLeft: 6 }}>Cash start {money(s.float)}</T></Chip>}
         </>}
       />
       <Band left={{ label: 'Handover', icon: 'up', onPress: () => { setViaSms(false); setHand(true); } }} mid={{ label: 'New sale', icon: 'plus', onPress: () => nav.go({ name: 'sale' }) }} right={{ label: 'History', icon: 'clock', onPress: () => nav.go({ name: 'history' }) }} />
@@ -83,7 +82,7 @@ export default function Today({ nav }: { nav: Nav }) {
         {open > 0 && <Btn label={`${open} bill(s) not charged yet`} onPress={() => nav.go({ name: 'sale' })} />}
       {float !== null && (
         <Row style={{ alignItems: 'flex-end' }}>
-          <Field label="Starting change" keyboardType="number-pad" value={float} onChangeText={setFloat} autoFocus />
+          <Field label="Cash start" keyboardType="number-pad" value={float} onChangeText={setFloat} autoFocus />
           <Btn kind="on" label="Save" onPress={() => { put('days', { id: key, float: num(float) }); setFloat(null); sync(); }} />
         </Row>
       )}

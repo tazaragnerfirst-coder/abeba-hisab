@@ -214,15 +214,19 @@ export function ItemsBlock({ tiles, side }: { tiles: Tile[]; side: (width: numbe
   const narrow = 152;
   const p = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.timing(p, { toValue: open ? 1 : 0, duration: 380, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [open]);
+  const rows = Math.ceil((tiles.length + 1) / 4);
+  const bigH = rows * TILE_H + (rows - 1) * 6;
+  const smallH = 2 * TILE_H + 6;
   const blockW = p.interpolate({ inputRange: [0, 1], outputRange: [narrow, full] });
-  const colW = open ? (full - 3 * 6) / 4 : 73;
-  const shown = open ? tiles : tiles.slice(0, 3);
-  const arrow = (
+  const blockH = p.interpolate({ inputRange: [0, 1], outputRange: [smallH, bigH] });
+  const fadeSmall = p.interpolate({ inputRange: [0, 0.35], outputRange: [1, 0], extrapolate: 'clamp' });
+  const fadeBig = p.interpolate({ inputRange: [0.4, 1], outputRange: [0, 1], extrapolate: 'clamp' });
+  const arrow = (colW: number) => (
     <Pressable key="toggle" accessibilityRole="button" accessibilityLabel={open ? 'Show fewer' : 'Show all items menu'} accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} style={{ width: colW, height: TILE_H, borderRadius: 20, backgroundColor: W.tile, alignItems: 'center', justifyContent: 'center' }}>
       <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: W.sheet, alignItems: 'center', justifyContent: 'center' }}><Ico name={open ? 'left' : 'right'} size={22} sw={2.6} /></View>
     </Pressable>
   );
-  const tileView = (t: Tile) => {
+  const tileView = (t: Tile, colW: number) => {
     const make = (onPress?: () => void) => (
       <Pressable key={t.key} accessibilityRole="button" accessibilityLabel={t.label} onPress={onPress} style={({ pressed }) => [{ width: colW, height: TILE_H, borderRadius: 20, backgroundColor: W.tile, alignItems: 'center', justifyContent: 'center', gap: 4 }, pressed && { opacity: 0.6 }]}>
         <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center' }}><Ico name={t.icon} size={22} color={t.fg} /></View>
@@ -231,16 +235,24 @@ export function ItemsBlock({ tiles, side }: { tiles: Tile[]; side: (width: numbe
     );
     return t.wrap ? <View key={t.key}>{t.wrap(make)}</View> : make(t.onPress);
   };
+  const bigCol = (full - 3 * 6) / 4;
+  // Both layouts are always drawn at their final size and only faded and clipped while the block grows, so nothing re-wraps during the slide.
   return (
     <View style={{ width: full, overflow: 'hidden' }}>
       <View style={{ flexDirection: 'row', gap: 10, width: full * 3, alignItems: 'flex-start' }}>
-        <Animated.View style={{ width: blockW }}>
+        <View style={{ zIndex: 2 }}>
           <T size={13} bold style={{ marginLeft: 2, marginBottom: 9 }}>Items</T>
-          <View style={[{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }, !open && { height: 2 * TILE_H + 6, overflow: 'hidden' }]}>
-            {shown.map(tileView)}
-            {arrow}
-          </View>
-        </Animated.View>
+          <Animated.View style={{ width: blockW, height: blockH, overflow: 'hidden' }}>
+            <Animated.View pointerEvents={open ? 'none' : 'auto'} style={{ position: 'absolute', top: 0, left: 0, width: narrow, opacity: fadeSmall, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {tiles.slice(0, 3).map((t) => tileView(t, 73))}
+              {arrow(73)}
+            </Animated.View>
+            <Animated.View pointerEvents={open ? 'auto' : 'none'} style={{ position: 'absolute', top: 0, left: 0, width: full, opacity: fadeBig, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {tiles.map((t) => tileView(t, bigCol))}
+              {arrow(bigCol)}
+            </Animated.View>
+          </Animated.View>
+        </View>
         <View style={{ width: full - narrow - 10 }}>{side(full - narrow - 10)}</View>
       </View>
     </View>

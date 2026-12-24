@@ -35,10 +35,11 @@ export default function Manage({ nav, owner }: { nav: Nav; owner?: boolean }) {
     ['Stock count', 'Check what is on the shelf', { name: 'count', tab: 'flower' }],
     ['Shop assets', 'Things in your care', { name: 'list', kind: 'asset' }],
     ['Damaged', 'Dried and broken items with photos', { name: 'damaged' }],
+    ['Edit prices and stock', 'Change price or number left fast', { name: 'editAll' }],
     ['Settings', 'Asking price, backup', { name: 'settings' }],
   ];
   // the owner has Settings as its own tab; counting, damage and asset checks belong to the branch workers; shower prices are set per branch
-  const links = owner ? rows.filter(([t]) => !['Settings', 'Shower prices', 'Stock count', 'Damaged', 'Shop assets'].includes(t)) : rows;
+  const links = owner ? rows.filter(([t]) => !['Settings', 'Shower prices', 'Stock count', 'Damaged', 'Shop assets', 'Edit prices and stock'].includes(t)) : rows;
   return (
     <ScrollView refreshControl={usePull()} contentContainerStyle={{ padding: 20, gap: 14 }}>
       <PageHead title={owner ? 'Items' : 'Manage'} onBack={nav.back} />
