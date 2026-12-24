@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Enter } from './enter';
 import { Animated, Easing, Modal, Pressable, PressableProps, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle, StyleProp, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 
@@ -22,7 +23,7 @@ export function GivenPill({ on, onPress }: { on: boolean; onPress?: () => void }
   );
   return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={on ? 'Given to owner. Tap to undo' : 'Mark as given to owner'} hitSlop={8} onPress={onPress}>{body}</Pressable> : body;
 }
-export const Card = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.card, style]}>{children}</View>;
+export const Card = ({ children, style, enter }: { children: ReactNode; style?: StyleProp<ViewStyle>; enter?: number }) => enter === undefined ? <View style={[s.card, style]}>{children}</View> : <Enter delay={enter}><View style={[s.card, style]}>{children}</View></Enter>;
 export const Row = ({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) => <View style={[s.row, style]}>{children}</View>;
 
 // styles that place the button in its row; the rest (look and padding) moves with the press

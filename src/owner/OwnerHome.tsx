@@ -53,7 +53,7 @@ export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; 
       <Band left={{ label: 'Branches', icon: 'store', badge: membersCached().filter((m) => m.status === 'pending').length, onPress: () => nav.go({ name: 'branches' }) }} mid={{ label: 'Reports', icon: 'bars', onPress: () => nav.go({ name: 'ownerReports' }) }} right={{ label: 'History', icon: 'clock', onPress: () => nav.go({ name: 'history' }) }} />
       <DropMenu visible={menu} close={() => setMenu(false)} rows={[{ key: 'settings', title: 'Settings', sub: 'Shop, backup, alerts', icon: 'gear', onPress: () => nav.go({ name: 'settings' }) }]} />
       <DropMenu visible={picker} close={() => setPicker(false)} right={false} rows={[{ id: 'all', name: 'All branches' }, ...branches].map((x) => ({ key: x.id, title: x.name, on: pick === x.id, onPress: () => setPick(x.id) }))} />
-      <Sheet2>
+      <Sheet2 enter>
         <ItemsBlock
           tiles={[
             { key: 'notes', label: 'Notes', icon: 'note', bg: '#F7E2A6', fg: '#4A3500', onPress: () => nav.go({ name: 'notes' }) },
@@ -63,7 +63,7 @@ export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; 
           side={(w) => <ChartCard width={w} title="This Week" sub={`Today ${moneyC(s.total)}`} big={moneyC(weekTotal)} pct={change(weekTotal, lastWeek)} values={days.map((d) => d.total)} />}
         />
       {!signedIn() && (
-        <Card style={{ gap: 8, borderWidth: 2, borderColor: C.orange, backgroundColor: '#FFF6EC' }}>
+        <Card enter={1.5} style={{ gap: 8, borderWidth: 2, borderColor: C.orange, backgroundColor: '#FFF6EC' }}>
           <T bold>Not connected to your shop</T>
           <T color={C.muted}>Enter your shop code once to see your branches here.</T>
           <Btn kind="main" label="Connect" onPress={() => nav.go({ name: 'settings' })} />
@@ -74,7 +74,7 @@ export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; 
         const pending = membersCached().filter((m) => m.status === 'pending');
         return waiting > 0
           ? (
-            <Card style={{ gap: 10, borderWidth: 2, borderColor: C.orange, backgroundColor: '#FFF6EC' }}>
+            <Card enter={1.7} style={{ gap: 10, borderWidth: 2, borderColor: C.orange, backgroundColor: '#FFF6EC' }}>
               <T bold>{waiting} worker{waiting > 1 ? 's' : ''} waiting for your approval</T>
               {pending.slice(0, 2).map((m) => (
                 <View key={m.uid} style={{ gap: 6 }}>
@@ -92,7 +92,7 @@ export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; 
       })()}
       <ClockWarning />
       <SyncStrip issuesOnly />
-      <Card>
+      <Card enter={1.9}>
         <T bold>Money today</T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           {tiles.map(([label, v, bad]) => (
@@ -110,7 +110,7 @@ export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; 
         const rows = list.map((b, n) => { const x = spaceInfo(b.id); const mine = summary(x.sales, dayKey(now), 0); return { ...b, total: mine.total, count: mine.count, lastAt: x.lastAt, color: ['#F39230', '#7B6FD0', '#2E9E8F', '#D9577A'][n % 4] }; });
         const most = Math.max(1, ...rows.map((r) => r.total));
         return (
-          <Card style={{ gap: 10 }}>
+          <Card enter={2.1} style={{ gap: 10 }}>
             <T bold>Branches today</T>
             {rows.map((r) => {
               const quiet = r.lastAt > 0 && now - r.lastAt > 2 * 86400000;

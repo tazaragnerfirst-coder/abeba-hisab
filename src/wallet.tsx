@@ -3,6 +3,7 @@ import { Animated, Easing, Modal, Pressable, StyleProp, View, ViewStyle, useWind
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getMeta } from './db';
+import { Enter, quickFade, useCount, useEntrance } from './enter';
 import { T } from './ui';
 
 /** Colours of the wallet-style home pages (worker Today, owner Home). */
@@ -114,12 +115,16 @@ function Arcs({ parts, total }: { parts: Part[]; total: number }) {
 export function WalletTop({ hello, line, amount, chips, menu, pill, parts }: { hello: string; line: string; amount: number; chips: ReactNode; menu: () => void; pill: ReactNode; parts?: Part[] }) {
   const top = useSafeAreaInsets().top;
   const { width } = useWindowDimensions();
-  const text = String(parts ? Math.floor(amount) : Math.round(amount)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  const size = text.length > 9 ? 40 : text.length > 7 ? 48 : 60;
-  const cents = Math.round((amount - Math.floor(amount)) * 100);
-  const asize = text.length > 7 ? 38 : 50;
+  const group = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const finalText = group(parts ? Math.floor(amount) : Math.round(amount));
+  const counted = useCount(amount);
+  const text = group(parts ? Math.floor(counted) : Math.round(counted));
+  const size = finalText.length > 9 ? 40 : finalText.length > 7 ? 48 : 60;
+  const cents = Math.round((counted - Math.floor(counted)) * 100);
+  const asize = finalText.length > 7 ? 38 : 50;
+  const head = useEntrance(0, 0.6);
   return (
-    <View>
+    <Animated.View style={{ opacity: quickFade(head.t) }}>
       <View style={{ backgroundColor: W.lilac, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, paddingTop: top + 20, paddingBottom: 38, paddingHorizontal: 24 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <View style={{ width: Math.min(230, width - 120) }}>
@@ -160,7 +165,7 @@ export function WalletTop({ hello, line, amount, chips, menu, pill, parts }: { h
         </View>
       </View>
       <View style={{ alignItems: 'center', height: 28, marginTop: -14, zIndex: 5, elevation: 5 }}>{pill}</View>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -190,10 +195,11 @@ export function Band({ left, mid, right }: { left: { label: string; icon: string
 }
 
 /** Grey sheet that carries the rest of the page. */
-export function Sheet2({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Sheet2({ children, style, enter }: { children: ReactNode; style?: StyleProp<ViewStyle>; enter?: boolean }) {
   const bottom = useSafeAreaInsets().bottom;
+  const rise = useEntrance(0.35, 0.9, !!enter);
   return (
-    <View style={[{ backgroundColor: W.sheet, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingTop: 36, paddingHorizontal: 16, paddingBottom: bottom + 24, gap: 14, minHeight: 420 }, style]}>
+    <Animated.View style={[{ opacity: quickFade(rise.t), transform: [{ translateY: rise.t.interpolate({ inputRange: [0, 1], outputRange: [110, 0] }) }] }, { backgroundColor: W.sheet, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingTop: 36, paddingHorizontal: 16, paddingBottom: bottom + 24, gap: 14, minHeight: 420 }, style]}>
       <View pointerEvents="none" style={{ position: 'absolute', top: -3, left: 0, right: 0, alignItems: 'center' }}>
         <View style={{ width: 56, height: 12, alignItems: 'center' }}>
           <Svg width={56} height={12} style={{ position: 'absolute', left: 0, top: 0 }}><Path d="M0 0 L0 3 A4 4 0 0 1 4 7 A5 5 0 0 0 9 12 L47 12 A5 5 0 0 0 52 7 A4 4 0 0 1 56 3 L56 0 Z" fill={W.dark} /></Svg>
@@ -201,7 +207,7 @@ export function Sheet2({ children, style }: { children: ReactNode; style?: Style
         </View>
       </View>
       {children}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -239,14 +245,14 @@ export function ItemsBlock({ tiles, side }: { tiles: Tile[]; side: (width: numbe
   const bigCol = (full - 3 * 6) / 4;
   // Both layouts are always drawn at their final size and only faded and clipped while the block grows, so nothing re-wraps during the slide.
   return (
-    <View style={{ width: full, overflow: 'hidden' }}>
+    <Enter delay={0.9}><View style={{ width: full, overflow: 'hidden' }}>
       <View style={{ flexDirection: 'row', gap: 10, width: full * 3, alignItems: 'flex-start' }}>
         <View style={{ zIndex: 2 }}>
           <T size={13} bold style={{ marginLeft: 2, marginBottom: 9 }}>Items</T>
           <Animated.View style={{ width: blockW, height: blockH, overflow: 'hidden' }}>
             <Animated.View pointerEvents={open ? 'none' : 'auto'} style={{ position: 'absolute', top: 0, left: 0, width: narrow, opacity: fadeSmall, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-              {tiles.slice(0, 3).map((t) => tileView(t, 73))}
-              {arrow(73)}
+              {tiles.slice(0, 3).map((t, i) => <Enter key={t.key} kind="pop" delay={1.0 + i * 0.12}>{tileView(t, 73)}</Enter>)}
+              <Enter key="toggle" kind="pop" delay={1.36}>{arrow(73)}</Enter>
             </Animated.View>
             <Animated.View pointerEvents={open ? 'auto' : 'none'} style={{ position: 'absolute', top: 0, left: 0, width: full, opacity: fadeBig, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
               {tiles.map((t) => tileView(t, bigCol))}
@@ -256,12 +262,14 @@ export function ItemsBlock({ tiles, side }: { tiles: Tile[]; side: (width: numbe
         </View>
         <View style={{ width: full - narrow - 10 }}>{side(full - narrow - 10)}</View>
       </View>
-    </View>
+    </View></Enter>
   );
 }
 
 /** Small line chart with a soft green fill. */
 export function Spark({ values, width, height = 62 }: { values: number[]; width: number; height?: number }) {
+  const reveal = useEntrance(1.3, 1.1, true, false); // animates a width, so it runs on the JS side
+  const clip = reveal.t.interpolate({ inputRange: [0, 1], outputRange: [0, width], extrapolate: 'clamp' });
   const v = values.length > 1 ? values : [0, 0];
   const max = Math.max(1, ...v), min = Math.min(0, ...v);
   const pts = v.map((y, i) => [(i / (v.length - 1)) * width, height - 4 - ((y - min) / (max - min || 1)) * (height - 8)] as const);
@@ -272,13 +280,14 @@ export function Spark({ values, width, height = 62 }: { values: number[]; width:
     const c1y = Math.min(lo, Math.max(2, y0 + (y - ya) / 6)), c2y = Math.min(lo, Math.max(2, y - (yb - y0) / 6));
     return `C${(x0 + (x - xa) / 6).toFixed(1)} ${c1y.toFixed(1)} ${(x - (xb - x0) / 6).toFixed(1)} ${c2y.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
   }).join(' ');
-  return (
+  const chart = (
     <Svg width={width} height={height}>
       <Defs><LinearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#6FA23A" stopOpacity={0.38} /><Stop offset="1" stopColor="#6FA23A" stopOpacity={0} /></LinearGradient></Defs>
       <Path d={`${line} L${width} ${height} L0 ${height}Z`} fill="url(#sg)" />
       <Path d={line} fill="none" stroke="#5F8F2F" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
+  return reveal.on ? <Animated.View style={{ width: clip, overflow: 'hidden' }}>{chart}</Animated.View> : chart;
 }
 
 /** White card on the sheet that holds the chart. */

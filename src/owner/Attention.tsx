@@ -72,7 +72,7 @@ export default function Attention({ nav, pick, branchOf, low, cash, unpaid, owed
 
   return (
     <View style={{ gap: 8 }}>
-      <Card style={{ gap: 8 }}>
+      <Card enter={1.9} style={{ gap: 8 }}>
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)}>
           <Row style={{ justifyContent: 'space-between' }}>
             <View style={{ flex: 1 }}><T bold>Needs attention</T><T size={13} color={C.muted}>{summary}</T></View>

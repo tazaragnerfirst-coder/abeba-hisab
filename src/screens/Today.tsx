@@ -75,7 +75,7 @@ export default function Today({ nav }: { nav: Nav }) {
         ))}
         <Btn label={viaSms ? 'Back' : 'Close'} onPress={() => (viaSms ? setViaSms(false) : setHand(false))} />
       </Popup>
-      <Sheet2>
+      <Sheet2 enter>
         <ItemsBlock tiles={tiles} side={(w) => <ChartCard width={w} title="This Week" sub={`Today ${moneyC(s.total)}`} big={moneyC(weekTotal)} pct={change(weekTotal, lastWeek)} values={week} />} />
         <ClockWarning />
         <SyncStrip issuesOnly />
@@ -95,13 +95,13 @@ export default function Today({ nav }: { nav: Nav }) {
         </Row>
       ))}
 
-      {(cashByDay(sales).has(key) || toGive(sales, givenDays()) > 0) && <Card style={{ paddingVertical: 8 }}>
+      {(cashByDay(sales).has(key) || toGive(sales, givenDays()) > 0) && <Card enter={1.5} style={{ paddingVertical: 8 }}>
         <DayGive day={key} sales={sales} />
         {toGive(sales, givenDays()) > 0 && <T size={12} color={C.muted}>Not given to the owner so far (all days): {money(toGive(sales, givenDays()))} birr. Tick each day in History.</T>}
       </Card>}
       {unpaid.length > 0 && <T size={16} bold>Not paid yet</T>}
-      {unpaid.map((x) => (
-        <Card key={x.id} style={{ gap: 8 }}>
+      {unpaid.map((x, i) => (
+        <Card enter={1.7 + Math.min(i, 5) * 0.15} key={x.id} style={{ gap: 8 }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <View style={{ flex: 1 }}>
               <T bold>{x.credit ? 'Credit · ' : ''}{x.tag || describe(x.lines)}</T>
