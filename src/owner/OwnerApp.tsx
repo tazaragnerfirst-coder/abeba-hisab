@@ -11,6 +11,7 @@ import { refreshAll } from '../account';
 import { getMeta, setMeta, useData } from '../db';
 import { fetchUpdate, restartIfReady } from '../update';
 import { C, DialogHost, T, ToastPill } from '../ui';
+import UpdatingSplash from '../UpdatingSplash';
 import { W } from '../wallet';
 import History from '../screens/History';
 import SaleView from '../screens/SaleView';
@@ -112,6 +113,7 @@ export default function OwnerApp() {
         </KeyboardAvoidingView>
         <ToastPill />
       </SafeAreaView>
+      <UpdatingSplash />
     </SafeAreaProvider>
   );
 }

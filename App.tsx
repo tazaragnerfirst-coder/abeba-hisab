@@ -11,6 +11,7 @@ import { Cart, Nav, Route } from './src/nav';
 import { refreshAll } from './src/account';
 import { Slide } from './src/slide';
 import { fetchUpdate, restartIfReady } from './src/update';
+import UpdatingSplash from './src/UpdatingSplash';
 import { OWNER } from './src/variant';
 import OwnerApp from './src/owner/OwnerApp';
 import { C, DialogHost, ToastPill, toast } from './src/ui';
@@ -128,6 +129,7 @@ function WorkerApp() {
         </KeyboardAvoidingView>
         <ToastPill />
       </SafeAreaView>
+      <UpdatingSplash />
     </SafeAreaProvider>
   );
 }
