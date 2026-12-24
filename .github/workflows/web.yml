@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['App.tsx', 'index.ts', 'src/**', 'config.json', 'app.config.js', 'metro.config.js', 'package.json']
+    paths: ['scripts/web-guard.js', '.github/workflows/web.yml', 'App.tsx', 'index.ts', 'src/**', 'config.json', 'app.config.js', 'metro.config.js', 'package.json']
 permissions:
   contents: read
   pages: write
@@ -24,6 +24,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx expo export --platform web --output-dir dist
+      - run: node scripts/web-guard.js dist/index.html
       - run: cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
