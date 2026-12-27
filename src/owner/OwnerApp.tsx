@@ -9,7 +9,7 @@ import { Nav, Route } from '../nav';
 import { Slide } from '../slide';
 import { refreshAll } from '../account';
 import { getMeta, setMeta, useData } from '../db';
-import { fetchUpdate, restartIfReady } from '../update';
+import { fetchUpdate } from '../update';
 import { C, DialogHost, T, ToastPill } from '../ui';
 import UpdatingSplash from '../UpdatingSplash';
 import { W } from '../wallet';
@@ -39,9 +39,6 @@ export default function OwnerApp() {
   const dir = stack.length > lastDepth.current ? 1 : stack.length < lastDepth.current ? -1 : 0;
   useEffect(() => { lastDepth.current = stack.length; });
   // a new version starts by itself, but only when no form is open
-  const idle = useRef(true);
-  idle.current = stack.length === 1;
-  useEffect(() => { if (idle.current) restartIfReady(); }, [stack.length]);
 
   // which branches the owner is looking at: all of them, or one
   const [pick, setPick] = useState('all');
@@ -65,8 +62,8 @@ export default function OwnerApp() {
   });
   useEffect(() => {
     refreshAll();
-    const net = NetInfo.addEventListener((s) => { if (s.isConnected) { refreshAll(); fetchUpdate().then((r) => r && idle.current && restartIfReady()); } });
-    const app = AppState.addEventListener('change', (s) => { if (s === 'active') { refreshAll(); fetchUpdate().then((r) => r && idle.current && restartIfReady()); } });
+    const net = NetInfo.addEventListener((s) => { if (s.isConnected) { refreshAll(); fetchUpdate(); } });
+    const app = AppState.addEventListener('change', (s) => { if (s === 'active') { refreshAll(); fetchUpdate(); } });
     const timer = setInterval(refreshAll, 2 * 60 * 1000);
     return () => { net(); app.remove(); clearInterval(timer); };
   }, []);

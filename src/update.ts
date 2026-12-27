@@ -35,6 +35,3 @@ export async function fetchUpdate() {
 }
 
 /** Starts the downloaded version. Call it only when nothing is being typed (the first screen, no form open). Open bills are kept on the phone. */
-export function restartIfReady() {
-  if (ready) { setUpdating(true); Updates.reloadAsync().catch(() => setUpdating(false)); }
-}

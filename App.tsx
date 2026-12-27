@@ -10,7 +10,7 @@ import { getMeta, newId, setMeta, useData } from './src/db';
 import { Cart, Nav, Route } from './src/nav';
 import { refreshAll } from './src/account';
 import { Slide } from './src/slide';
-import { fetchUpdate, restartIfReady } from './src/update';
+import { fetchUpdate } from './src/update';
 import UpdatingSplash from './src/UpdatingSplash';
 import { OWNER } from './src/variant';
 import OwnerApp from './src/owner/OwnerApp';
@@ -43,9 +43,6 @@ function WorkerApp() {
   const dir = stack.length > lastDepth.current ? 1 : stack.length < lastDepth.current ? -1 : 0;
   useEffect(() => { lastDepth.current = stack.length; });
   // a new version starts by itself, but only when no form is open
-  const idle = useRef(true);
-  idle.current = stack.length === 1;
-  useEffect(() => { if (idle.current) restartIfReady(); }, [stack.length]);
 
   const nav: Nav = {
     go: (r) => setStack((s) => (r.name === 'today' ? [r] : r.name === 'sale' && s[s.length - 1].name === 'sale' ? s : [...s, r])),
@@ -88,8 +85,8 @@ function WorkerApp() {
   });
 
   useEffect(() => {
-    const net = NetInfo.addEventListener((s) => { if (s.isConnected) { refreshAll(); fetchUpdate().then((r) => r && idle.current && restartIfReady()); } });
-    const app = AppState.addEventListener('change', (s) => { if (s === 'active') { refreshAll(); fetchUpdate().then((r) => r && idle.current && restartIfReady()); } });
+    const net = NetInfo.addEventListener((s) => { if (s.isConnected) { refreshAll(); fetchUpdate(); } });
+    const app = AppState.addEventListener('change', (s) => { if (s === 'active') { refreshAll(); fetchUpdate(); } });
     const timer = setInterval(refreshAll, 5 * 60 * 1000);
     return () => { net(); app.remove(); clearInterval(timer); };
   }, []);
