@@ -44,7 +44,7 @@ export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; 
     <ScrollView style={{ backgroundColor: W.dark }} refreshControl={usePull()} contentContainerStyle={{ flexGrow: 1 }}>
       <WalletTop
         hello={`Hi ${getMeta('name') || 'there'}!`} line="Here are today's sales of all branches" amount={s.total} menu={() => setMenu(true)}
-        pill={pill.mode ? <StatusPill mode={pill.mode} onPress={pill.press} /> : null}
+        pill={pill.mode ? <StatusPill mode={pill.mode} pct={pill.pct} onPress={pill.press} /> : null}
         chips={<>
           <Chip><View style={{ width: 20, height: 20, borderRadius: 6, backgroundColor: W.dark, alignItems: 'center', justifyContent: 'center' }}><T size={11} bold color="#FFFFFF">Br</T></View><T size={13} bold color={W.soft}>ETB</T></Chip>
           {branches.length > 1 && <Chip onPress={() => setPicker(true)}><T size={13} bold color={W.soft} style={{ marginLeft: 6 }}>{pick === 'all' ? 'All branches' : branches.find((x) => x.id === pick)?.name ?? 'All branches'}</T><Ico name="down" size={14} color={W.soft} sw={2.6} /></Chip>}

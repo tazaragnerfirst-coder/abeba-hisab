@@ -38,6 +38,9 @@ const ICONS: Record<string, Def> = {
   clip: { d: ['M15 7l-6.5 6.5a1.5 1.5 0 0 0 3 3l6.5-6.5a3 3 0 0 0-6-6l-6.5 6.5a4.5 4.5 0 0 0 9 9l6.5-6.5'] },
   trendUp: { d: ['M3 17l6-6 4 4 8-8M15 7h6v6'] },
   trendDown: { d: ['M3 7l6 6 4-4 8 8M15 17h6v-6'] },
+  arrowUp: { d: ['M12 19V5M5 12l7-7 7 7'] },
+  arrowDown: { d: ['M12 5v14M5 12l7 7 7-7'] },
+  wifiOff: { d: ['M2 8.800a15 15 0 0 1 20 0M5.500 12.500a10 10 0 0 1 13 0M9 16.200a5 5 0 0 1 6 0M3 3l18 18'] },
   download: { d: ['M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14'] },
 };
 export function Ico({ name, size = 22, color = W.dark, sw = 1.8 }: { name: keyof typeof ICONS | string; size?: number; color?: string; sw?: number }) {
@@ -51,19 +54,43 @@ export function Ico({ name, size = 22, color = W.dark, sw = 1.8 }: { name: keyof
   );
 }
 
-export type PillMode = 'loading' | 'upload' | 'update' | 'check' | 'synced';
-/** The pill in the notch: what the app is doing right now. */
-export function StatusPill({ mode, onPress }: { mode: PillMode; onPress?: () => void }) {
+export type PillMode = 'loading' | 'upload' | 'update' | 'check' | 'synced' | 'offline' | 'send' | 'receive' | 'updating';
+const BAR: Partial<Record<PillMode, { word: string; icon: string; on: string; flash: string }>> = {
+  send: { word: 'Sending', icon: 'arrowUp', on: '#F59E3F', flash: '#F59E3F' },
+  receive: { word: 'Receiving', icon: 'arrowDown', on: '#3B7BF0', flash: '#8DB6F7' },
+  updating: { word: 'Updating', icon: 'download', on: '#7B61E6', flash: '#B9A9F5' },
+};
+/** The pill in the notch: what the app is doing right now. For sending, receiving and updating the word pops up for a second, then a bar of 5 parts shows how far it is (`pct`, 0 to 1). */
+export function StatusPill({ mode, pct = 0, onPress }: { mode: PillMode; pct?: number; onPress?: () => void }) {
   const [step, setStep] = useState(0);
+  const [flash, setFlash] = useState(false);
+  const bar = BAR[mode];
   useEffect(() => {
     if (mode !== 'loading' && mode !== 'upload') return;
     const id = setInterval(() => setStep((n) => n + 1), 450);
     return () => clearInterval(id);
   }, [mode]);
+  useEffect(() => {
+    if (!bar) return;
+    setFlash(true);
+    const id = setTimeout(() => setFlash(false), 1000);
+    return () => clearTimeout(id);
+  }, [mode]);
   const base: ViewStyle = { width: 96, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, overflow: 'hidden' };
-  const label: Record<PillMode, string> = { loading: 'Loading', upload: 'Uploading', update: 'Update available. Tap to install', check: 'Data waiting. Tap to save online', synced: 'All saved online. Tap to check again' };
+  const label: Record<PillMode, string> = { loading: 'Loading', upload: 'Uploading', update: 'Update available. Tap to install', check: 'Data waiting. Tap to save online', synced: 'All saved online. Tap to check again', offline: 'No internet', send: 'Sending', receive: 'Receiving', updating: 'Updating' };
+  const segments = (filled: number, color: string) => (
+    <View style={[base, { backgroundColor: '#E9E9EF', gap: 0, alignItems: 'stretch' }]}>
+      {[0, 1, 2, 3, 4].map((k) => <View key={k} style={{ flex: 1, backgroundColor: k < filled ? color : 'transparent', borderLeftWidth: k ? 1 : 0, borderLeftColor: '#B9B9C2' }} />)}
+    </View>
+  );
   let body: ReactNode;
-  if (mode === 'loading') {
+  if (bar && flash) {
+    body = <View style={[base, { backgroundColor: bar.flash, gap: 5 }]}><Ico name={bar.icon} size={13} color="#1C1C20" sw={2.8} /><T size={13} bold color="#1C1C20">{bar.word}</T></View>;
+  } else if (bar) {
+    body = segments(Math.round(Math.max(0, Math.min(1, pct)) * 5), bar.on);
+  } else if (mode === 'offline') {
+    body = <View style={[base, { backgroundColor: '#55555E' }]}><Ico name="wifiOff" size={14} color="#FFFFFF" sw={2.4} /><T size={13} bold color="#FFFFFF">Offline</T></View>;
+  } else if (mode === 'loading') {
     body = (
       <View style={[base, { backgroundColor: '#3B7BF0' }]}>
         <T size={13} bold color="#FFFFFF">Loading</T>
@@ -71,12 +98,7 @@ export function StatusPill({ mode, onPress }: { mode: PillMode; onPress?: () => 
       </View>
     );
   } else if (mode === 'upload') {
-    const filled = (step % 5) + 1;
-    body = (
-      <View style={[base, { backgroundColor: '#E9E9EF', gap: 0, alignItems: 'stretch' }]}>
-        {[0, 1, 2, 3, 4].map((k) => <View key={k} style={{ flex: 1, backgroundColor: k < filled ? '#F59E3F' : 'transparent', borderLeftWidth: k ? 1 : 0, borderLeftColor: '#B9B9C2' }} />)}
-      </View>
-    );
+    body = segments((step % 5) + 1, '#F59E3F');
   } else if (mode === 'update') {
     body = <View style={[base, { backgroundColor: '#7B61E6' }]}><Ico name="download" size={15} color="#FFFFFF" sw={2.4} /><T size={13} bold color="#FFFFFF">Update</T></View>;
   } else if (mode === 'check') {
@@ -84,8 +106,9 @@ export function StatusPill({ mode, onPress }: { mode: PillMode; onPress?: () => 
   } else {
     body = <View style={[base, { backgroundColor: '#1E2B24' }]}><Ico name="check" size={14} color="#7FD3A6" sw={2.6} /><T size={12} bold color="#7FD3A6">Synced</T></View>;
   }
+  const busy = mode === 'loading' || mode === 'upload' || mode === 'send' || mode === 'receive' || mode === 'updating' || mode === 'offline';
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label[mode]} disabled={!onPress || mode === 'loading' || mode === 'upload'} onPress={onPress}>{body}</Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={label[mode]} disabled={!onPress || busy} onPress={onPress}>{body}</Pressable>
   );
 }
 

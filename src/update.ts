@@ -15,9 +15,9 @@ export async function updateNow(pending: boolean): Promise<string> {
   try {
     if (!pending) {
       if (!(await Updates.checkForUpdateAsync()).isAvailable) return 'You have the latest version';
-      setUpdating(true);
-      await Updates.fetchUpdateAsync();
-    } else setUpdating(true);
+      await Updates.fetchUpdateAsync(); // the status pill shows the download while this runs
+    }
+    setUpdating(true);
     await Updates.reloadAsync();
   } catch (e) { setUpdating(false); throw e; }
   return 'Restarting...';

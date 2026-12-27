@@ -1,9 +1,10 @@
 import { useState, useSyncExternalStore, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
+import NetInfo from '@react-native-community/netinfo';
 import * as Updates from 'expo-updates';
 import { refreshAll } from './account';
 import { pendingCount, useData } from './db';
-import { allowed, isWorking, watchWork } from './sync';
+import { allowed, getProgress, isWorking, Progress, watchWork } from './sync';
 import { updateNow } from './update';
 import { PillMode } from './wallet';
 
@@ -16,9 +17,14 @@ async function checkQuietly() {
 }
 
 /** What the status pill should show right now, and what tapping it does. `mode` is null when this phone is not connected to a shop (nothing to report). */
-export function usePill(): { mode: PillMode | null; press?: () => void } {
+export function usePill(): { mode: PillMode | null; pct?: number; press?: () => void } {
   useData();
   const working = useSyncExternalStore(watchWork, isWorking);
+  const prog = useSyncExternalStore(watchWork, getProgress);
+  const lastProg = useRef<Progress>(null);
+  if (prog) lastProg.current = prog;
+  const [offline, setOffline] = useState(false);
+  useEffect(() => NetInfo.addEventListener((s) => setOffline(s.isConnected === false || s.isInternetReachable === false)), []);
   const [restarting, setRestarting] = useState(false);
   // "Uploading" stays up for at least 1.5 seconds so it can be seen
   const [held, setHeld] = useState(false);
@@ -34,10 +40,14 @@ export function usePill(): { mode: PillMode | null; press?: () => void } {
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') checkQuietly(); });
     return () => sub.remove();
   }, []);
-  const { isUpdatePending } = Updates.useUpdates();
+  const { isUpdatePending, isUpdateAvailable, isDownloading, downloadProgress } = Updates.useUpdates();
   if (restarting) return { mode: 'loading' };
-  if (!allowed() && !isUpdatePending) return { mode: null };
+  if (!allowed() && !isUpdatePending && !isUpdateAvailable) return { mode: null };
+  if (allowed() && offline) return { mode: 'offline' };
+  if (isDownloading) return { mode: 'updating', pct: downloadProgress ?? 0 };
+  const moving = prog ?? (held ? lastProg.current : null);
+  if (moving) return { mode: moving.dir === 'send' ? 'send' : 'receive', pct: prog ? moving.pct : 1 };
   if (working || held) return { mode: 'upload' };
-  if (isUpdatePending) return { mode: 'update', press: () => { setRestarting(true); updateNow(true).catch(() => setRestarting(false)); } };
+  if (isUpdatePending || isUpdateAvailable) return { mode: 'update', press: () => { setRestarting(isUpdatePending); updateNow(isUpdatePending).catch(() => setRestarting(false)); } };
   return { mode: pendingCount() > 0 ? 'check' : 'synced', press: () => { refreshAll().catch(() => {}); } };
 }

@@ -57,7 +57,7 @@ export default function Today({ nav }: { nav: Nav }) {
     <ScrollView style={{ backgroundColor: W.dark }} refreshControl={usePull()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
       <WalletTop
         hello={`Hi ${name || 'there'}!`} line="Here are today's sales" amount={s.total} parts={parts} menu={() => setMenu(true)}
-        pill={pill.mode ? <StatusPill mode={pill.mode} onPress={pill.press} /> : null}
+        pill={pill.mode ? <StatusPill mode={pill.mode} pct={pill.pct} onPress={pill.press} /> : null}
         chips={<>
           <Chip><View style={{ width: 20, height: 20, borderRadius: 6, backgroundColor: W.dark, alignItems: 'center', justifyContent: 'center' }}><T size={11} bold color="#FFFFFF">Br</T></View><T size={13} bold color={W.soft}>ETB</T></Chip>
           {s.float > 0 && <Chip><T size={13} bold color={W.soft} style={{ marginLeft: 6 }}>Cash start {money(s.float)}</T></Chip>}

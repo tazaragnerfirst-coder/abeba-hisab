@@ -47,6 +47,13 @@ const work = (d: number) => { working += d; workWatchers.forEach((f) => f()); };
 export const watchWork = (f: () => void) => { workWatchers.add(f); return () => { workWatchers.delete(f); }; };
 export const isWorking = () => working > 0;
 
+/** What the status pill shows while data moves: which way, and how far (0 to 1). null when nothing is moving. */
+export type Progress = { dir: 'send' | 'receive'; pct: number } | null;
+let progress: Progress = null;
+const setProgress = (p: Progress) => { progress = p; workWatchers.forEach((f) => f()); };
+const endProgress = (dir: 'send' | 'receive') => { if (progress?.dir === dir) setProgress(null); };
+export const getProgress = () => progress;
+
 let running = false;
 export async function sync() {
   if (running || !allowed()) return;
@@ -59,11 +66,13 @@ export async function sync() {
       const headers = { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' };
       const big = rows.length >= 5; // a single sale is too small to announce
       let n = 0;
+      setProgress({ dir: 'send', pct: 0 });
       for (const row of rows) {
         const { parent, cid } = spacePath(row.space);
         await call(`${parent}/${cid}/${row.coll}__${row.id}`, { method: 'PATCH', headers, body: JSON.stringify({ fields: { j: { stringValue: row.json }, u: { integerValue: String(row.updatedAt) } } }) });
         markClean(row);
         n++;
+        setProgress({ dir: 'send', pct: n / rows.length });
         if (big && (n % 5 === 0 || n === rows.length)) { started = true; backupProgress(n, rows.length); }
       }
       if (big) backupDone(true);
@@ -73,7 +82,7 @@ export async function sync() {
   } catch (e) {
     if (started) backupDone(false);
     setMeta('syncError', e instanceof Error ? e.message : String(e)); // data stays on the phone and is retried
-  } finally { running = false; work(-1); }
+  } finally { running = false; endProgress('send'); work(-1); }
 }
 
 /** Fetches what changed in one space since the last time. Only changed rows are read, so it is cheap to repeat. */
@@ -114,9 +123,11 @@ export async function pull() {
   work(1);
   try {
     const headers = { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' };
-    for (const space of spacesToPull()) await pullSpace(space, headers);
+    const spaces = spacesToPull();
+    setProgress({ dir: 'receive', pct: 0 });
+    for (let i = 0; i < spaces.length; i++) { await pullSpace(spaces[i], headers); setProgress({ dir: 'receive', pct: (i + 1) / (spaces.length + 1) }); }
     await prune(headers);
-  } catch { /* no internet: try again later */ } finally { work(-1); }
+  } catch { /* no internet: try again later */ } finally { endProgress('receive'); work(-1); }
 }
 
 /** Sends our changes first, then fetches the other phones', so nothing of ours is overwritten. */
