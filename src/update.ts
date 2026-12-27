@@ -13,11 +13,13 @@ export const updatesOn = () => !__DEV__ && Updates.isEnabled;
 export async function updateNow(pending: boolean): Promise<string> {
   if (!updatesOn()) return 'Updates are not available in this build';
   try {
-    if (!pending) {
-      if (!(await Updates.checkForUpdateAsync()).isAvailable) return 'You have the latest version';
-      await Updates.fetchUpdateAsync(); // the status pill shows the download while this runs
-    }
+    if (!pending && !(await Updates.checkForUpdateAsync()).isAvailable) return 'You have the latest version';
+    const shownAt = Date.now();
     setUpdating(true);
+    if (!pending) await Updates.fetchUpdateAsync();
+    // keep the "Updating" screen up for 5 seconds so it can be seen before the app restarts
+    const left = 5000 - (Date.now() - shownAt);
+    if (left > 0) await new Promise((r) => setTimeout(r, left));
     await Updates.reloadAsync();
   } catch (e) { setUpdating(false); throw e; }
   return 'Restarting...';
