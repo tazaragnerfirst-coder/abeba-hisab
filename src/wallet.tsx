@@ -399,8 +399,8 @@ export const moneyC = (n: number) => {
 
 /**
  * Home page in two parts: the wallet on top and the grey sheet below.
- * Pull the sheet up (anywhere on it) and the top part slides away, so the sheet becomes the whole page.
- * To bring the top back, hold the little handle at the top of the sheet and drag it down.
+ * Hold the little handle at the top of the sheet and drag it up: the top part slides away and the sheet becomes the whole page.
+ * Drag the handle down to bring the top back. The sheet itself just scrolls as usual.
  * The menu button floats above both parts, and the "+" (when given) floats once the sheet is full.
  */
 export function SplitPage({ top, overlays, menu, plus, amount, title = 'Today', forceFull, children }: { top: ReactNode; overlays?: ReactNode; menu: () => void; plus?: () => void; amount: string; title?: string; forceFull?: boolean; children: ReactNode }) {
@@ -421,21 +421,16 @@ export function SplitPage({ top, overlays, menu, plus, amount, title = 'Today', 
   }, [p]);
   const go = (to: number) => { p.stopAnimation(); Animated.timing(p, { toValue: to, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); };
   useEffect(() => { if (forceFull) go(1); }, [forceFull]);
-  // anywhere = the sheet itself (only pulling up); otherwise the handle (both ways)
-  const pan = (anywhere: boolean) => PanResponder.create({
-    onStartShouldSetPanResponder: () => !anywhere,
-    onMoveShouldSetPanResponderCapture: (_, g) => {
-      if (Math.abs(g.dy) < 8 || Math.abs(g.dy) < Math.abs(g.dx) * 1.5) return false;
-      return anywhere ? g.dy < 0 && pv.current < 0.999 : true;
-    },
+  // only the handle splits the page (both ways); the sheet just scrolls
+  const handlePan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dy) >= 8 && Math.abs(g.dy) >= Math.abs(g.dx) * 1.5,
     onPanResponderGrant: () => { start.current = pv.current; p.stopAnimation(); },
     onPanResponderMove: (_, g) => p.setValue(Math.min(1, Math.max(0, start.current - g.dy / range.current))),
     onPanResponderRelease: (_, g) => go(g.vy < -0.4 ? 1 : g.vy > 0.4 ? 0 : pv.current > 0.5 ? 1 : 0),
     onPanResponderTerminate: () => go(pv.current > 0.5 ? 1 : 0),
     onPanResponderTerminationRequest: () => false,
-  });
-  const sheetPan = useRef(pan(true)).current;
-  const handlePan = useRef(pan(false)).current;
+  })).current;
   return (
     <View style={{ flex: 1, backgroundColor: W.dark }}>
       <Animated.View pointerEvents={full ? 'none' : 'auto'} style={{ overflow: 'hidden', height: topH ? p.interpolate({ inputRange: [0, 1], outputRange: [topH, 0] }) : undefined }}>
@@ -447,8 +442,8 @@ export function SplitPage({ top, overlays, menu, plus, amount, title = 'Today', 
           <T size={24} bold color="#FFFFFF" lines={1}>{amount} ETB</T>
         </View>
       </Animated.View>
-      <View style={{ flex: 1 }} {...sheetPan.panHandlers}>
-        <ScrollView refreshControl={refresh} scrollEnabled={full} onScroll={(e) => { const s = e.nativeEvent.contentOffset.y > 4; if (s !== scrolled) setScrolled(s); }} scrollEventThrottle={16} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
+      <View style={{ flex: 1 }}>
+        <ScrollView refreshControl={refresh} onScroll={(e) => { const s = e.nativeEvent.contentOffset.y > 4; if (s !== scrolled) setScrolled(s); }} scrollEventThrottle={16} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
           {children}
           <View style={{ flex: 1, minHeight: plus ? 90 : 0, backgroundColor: W.sheet }} />
         </ScrollView>
