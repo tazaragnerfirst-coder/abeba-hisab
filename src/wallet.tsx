@@ -398,9 +398,9 @@ export const moneyC = (n: number) => {
 
 
 /**
- * Home page in two parts: the wallet on top and the grey sheet below.
+ * Home page in two parts: the wallet on top and the grey sheet below, all one scrolling page.
  * Hold the little handle at the top of the sheet and drag it up: the top part slides away and the sheet becomes the whole page.
- * Drag the handle down to bring the top back. The sheet itself just scrolls as usual.
+ * Drag the handle down to bring the top back. While you scroll, the handle stays pinned under the header once the top part is gone.
  * The menu button floats above both parts, and the "+" (when given) floats once the sheet is full.
  */
 export function SplitPage({ top, overlays, menu, plus, amount, title = 'Today', forceFull, children }: { top: ReactNode; overlays?: ReactNode; menu: () => void; plus?: () => void; amount: string; title?: string; forceFull?: boolean; children: ReactNode }) {
@@ -410,6 +410,7 @@ export function SplitPage({ top, overlays, menu, plus, amount, title = 'Today', 
   const [full, setFull] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const p = useRef(new Animated.Value(0)).current; // 0 = top part shown, 1 = sheet is the whole page
+  const sy = useRef(new Animated.Value(0)).current; // how far the page is scrolled
   const pv = useRef(0);
   const start = useRef(0);
   const head = ins.top + 62;
@@ -421,7 +422,7 @@ export function SplitPage({ top, overlays, menu, plus, amount, title = 'Today', 
   }, [p]);
   const go = (to: number) => { p.stopAnimation(); Animated.timing(p, { toValue: to, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); };
   useEffect(() => { if (forceFull) go(1); }, [forceFull]);
-  // only the handle splits the page (both ways); the sheet just scrolls
+  // only the handle splits the page (both ways); the page itself just scrolls
   const handlePan = useRef(PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dy) >= 8 && Math.abs(g.dy) >= Math.abs(g.dx) * 1.5,
@@ -431,26 +432,32 @@ export function SplitPage({ top, overlays, menu, plus, amount, title = 'Today', 
     onPanResponderTerminate: () => go(pv.current > 0.5 ? 1 : 0),
     onPanResponderTerminationRequest: () => false,
   })).current;
+  // where the handle sits: at the top edge of the sheet while it scrolls, but never above the header (and off screen while the top part is showing)
+  const sheetTop = p.interpolate({ inputRange: [0, 1], outputRange: [topH || head, head] });
+  const lowest = p.interpolate({ inputRange: [0, 1], outputRange: [-60, head] });
+  const below = Animated.subtract(Animated.subtract(sheetTop, sy), lowest).interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolateLeft: 'clamp' });
+  const handleTop = Animated.add(lowest, below);
   return (
     <View style={{ flex: 1, backgroundColor: W.dark }}>
-      <Animated.View pointerEvents={full ? 'none' : 'auto'} style={{ overflow: 'hidden', height: topH ? p.interpolate({ inputRange: [0, 1], outputRange: [topH, 0] }) : undefined }}>
-        <Animated.View onLayout={(e) => setTopH(e.nativeEvent.layout.height)} style={topH ? { position: 'absolute', left: 0, right: 0, top: 0, transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, -topH] }) }] } : undefined}>{top}</Animated.View>
-      </Animated.View>
       <Animated.View style={{ overflow: 'hidden', opacity: p, height: p.interpolate({ inputRange: [0, 1], outputRange: [0, head] }) }}>
         <View style={{ height: head, paddingTop: ins.top + 8, paddingLeft: 24, paddingRight: 96 }}>
           <T size={13} bold color="#B9B6D0">{title}</T>
           <T size={24} bold color="#FFFFFF" lines={1}>{amount} ETB</T>
         </View>
       </Animated.View>
-      <View style={{ flex: 1 }}>
-        <ScrollView refreshControl={refresh} onScroll={(e) => { const s = e.nativeEvent.contentOffset.y > 4; if (s !== scrolled) setScrolled(s); }} scrollEventThrottle={16} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
-          {children}
-          <View style={{ flex: 1, minHeight: plus ? 90 : 0, backgroundColor: W.sheet }} />
-        </ScrollView>
-      </View>
-      {/* the handle: always at the top edge of the sheet, wide enough to grab; its mark is drawn here once the sheet's own has scrolled away */}
-      <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: topH ? p.interpolate({ inputRange: [0, 1], outputRange: [topH, head] }) : head, height: 40, alignItems: 'center', zIndex: 15 }}>
-        <View accessibilityLabel="Drag down to show the top part" {...handlePan.panHandlers} style={{ width: 150, height: 40, alignItems: 'center', paddingTop: 8 }}>
+      <Animated.ScrollView
+        refreshControl={refresh}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: sy } } }], { useNativeDriver: false, listener: (e: any) => { const s = e.nativeEvent.contentOffset.y > 4; if (s !== scrolled) setScrolled(s); } })}
+        scrollEventThrottle={16} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
+        <Animated.View pointerEvents={full ? 'none' : 'auto'} style={{ overflow: 'hidden', height: topH ? p.interpolate({ inputRange: [0, 1], outputRange: [topH, 0] }) : undefined }}>
+          <Animated.View onLayout={(e) => setTopH(e.nativeEvent.layout.height)} style={topH ? { position: 'absolute', left: 0, right: 0, top: 0, transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, -topH] }) }] } : undefined}>{top}</Animated.View>
+        </Animated.View>
+        {children}
+        <View style={{ flex: 1, minHeight: plus ? 90 : 0, backgroundColor: W.sheet }} />
+      </Animated.ScrollView>
+      {/* the handle: wide enough to grab; its mark is drawn here once the sheet's own has scrolled away */}
+      <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: handleTop, height: 40, alignItems: 'center', zIndex: 15 }}>
+        <View accessibilityLabel="Drag to show or hide the top part" {...handlePan.panHandlers} style={{ width: 150, height: 40, alignItems: 'center', paddingTop: 8 }}>
           <Animated.View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: '#8A8A90', opacity: scrolled ? p : 0 }} />
         </View>
       </Animated.View>
