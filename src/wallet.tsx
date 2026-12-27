@@ -56,60 +56,205 @@ export function Ico({ name, size = 22, color = W.dark, sw = 1.8 }: { name: keyof
 }
 
 export type PillMode = 'loading' | 'upload' | 'update' | 'check' | 'synced' | 'offline' | 'send' | 'receive' | 'updating';
-const BAR: Partial<Record<PillMode, { word: string; icon: string; on: string; flash: string }>> = {
-  send: { word: 'Sending', icon: 'arrowUp', on: '#F59E3F', flash: '#F59E3F' },
-  receive: { word: 'Receiving', icon: 'arrowDown', on: '#3B7BF0', flash: '#8DB6F7' },
-  updating: { word: 'Updating', icon: 'download', on: '#7B61E6', flash: '#B9A9F5' },
+const BAR: Partial<Record<PillMode, { word: string; icon: string; on: string; flash: string; loop: 'up' | 'down' | 'bob' }>> = {
+  send: { word: 'Sending', icon: 'arrowUp', on: '#F59E3F', flash: '#F59E3F', loop: 'up' },
+  upload: { word: 'Uploading', icon: 'arrowUp', on: '#F59E3F', flash: '#F59E3F', loop: 'up' },
+  receive: { word: 'Receiving', icon: 'arrowDown', on: '#3B7BF0', flash: '#8DB6F7', loop: 'down' },
+  updating: { word: 'Updating', icon: 'download', on: '#7B61E6', flash: '#B9A9F5', loop: 'bob' },
 };
-/** The pill in the notch: what the app is doing right now. For sending, receiving and updating the word pops up for a second, then a bar of 5 parts shows how far it is (`pct`, 0 to 1). */
-export function StatusPill({ mode, pct = 0, onPress }: { mode: PillMode; pct?: number; onPress?: () => void }) {
-  const [step, setStep] = useState(0);
-  const [flash, setFlash] = useState(false);
-  const bar = BAR[mode];
+const PILL_BG: Partial<Record<PillMode, string>> = { loading: '#3B7BF0', update: '#7B61E6', check: '#2E9E6B', synced: '#1E2B24', offline: '#55555E' };
+const FILL: ViewStyle = { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 };
+const CENTER: ViewStyle = { ...FILL, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 };
+const APath: any = Animated.createAnimatedComponent(Path);
+
+function useLoop(ms: number, native = true) {
+  const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (mode !== 'loading' && mode !== 'upload') return;
-    const id = setInterval(() => setStep((n) => n + 1), 450);
-    return () => clearInterval(id);
-  }, [mode]);
+    const l = Animated.loop(Animated.timing(v, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: native }));
+    l.start();
+    return () => l.stop();
+  }, []);
+  return v;
+}
+
+/** The little arrow of the word face: rises, falls or bobs. */
+function LoopIcon({ name, color, kind, size = 14 }: { name: string; color: string; kind: 'up' | 'down' | 'bob'; size?: number }) {
+  const v = useLoop(kind === 'bob' ? 1000 : 900);
+  const y = kind === 'up' ? v.interpolate({ inputRange: [0, 1], outputRange: [7, -6] }) : kind === 'down' ? v.interpolate({ inputRange: [0, 1], outputRange: [-7, 6] }) : v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-1, 2, -1] });
+  const o = kind === 'bob' ? 1 : v.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 0] });
+  return <Animated.View style={{ opacity: o, transform: [{ translateY: y }] }}><Ico name={name} size={size} color={color} sw={2.8} /></Animated.View>;
+}
+
+/** Three dots that hop one after another. */
+function Dots() {
+  const v = useLoop(1200);
+  return (
+    <View style={{ flexDirection: 'row', gap: 3 }}>
+      {[0, 1, 2].map((k) => {
+        const a = 0.02 + k * 0.17;
+        return <Animated.View key={k} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#FFFFFF', opacity: v.interpolate({ inputRange: [0, a, a + 0.15, a + 0.3, 1], outputRange: [0.3, 0.3, 1, 0.3, 0.3] }), transform: [{ translateY: v.interpolate({ inputRange: [0, a, a + 0.15, a + 0.3, 1], outputRange: [0, 0, -2, 0, 0] }) }] }} />;
+      })}
+    </View>
+  );
+}
+
+/** A tick that draws itself. */
+function Tick({ color, size = 15 }: { color: string; size?: number }) {
+  const d = useRef(new Animated.Value(20)).current;
+  useEffect(() => { Animated.timing(d, { toValue: 0, duration: 450, delay: 100, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, []);
+  return <Svg width={size} height={size} viewBox="0 0 24 24"><APath d="M5 12.5l4.5 4.5L19 7.5" stroke={color} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" fill="none" strokeDasharray={20} strokeDashoffset={d} /></Svg>;
+}
+
+/** Offline face: shakes once, then slowly breathes. */
+function Shaky({ children }: { children: ReactNode }) {
+  const x = useRef(new Animated.Value(0)).current;
+  const b = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    let loop: Animated.CompositeAnimation | undefined;
+    const step = (to: number, ms = 70) => Animated.timing(x, { toValue: to, duration: ms, useNativeDriver: true });
+    Animated.sequence([step(-4), step(4), step(-3), step(2), step(0)]).start(({ finished }) => {
+      if (!finished) return;
+      loop = Animated.loop(Animated.sequence([Animated.timing(b, { toValue: 0.6, duration: 1200, useNativeDriver: true }), Animated.timing(b, { toValue: 1, duration: 1200, useNativeDriver: true })]));
+      loop.start();
+    });
+    return () => { x.stopAnimation(); loop?.stop(); };
+  }, []);
+  return <Animated.View style={{ ...CENTER, opacity: b, transform: [{ translateX: x }] }}>{children}</Animated.View>;
+}
+
+/**
+ * The five-part bar. With a real `pct` the parts fill smoothly, and the next part blinks while the next number is awaited.
+ * Without one (uploading) the five parts fill again and again for as long as the work goes on.
+ */
+function Bar({ pct, on }: { pct?: number; on: string }) {
+  const sweep = pct === undefined;
+  const s = useLoop(2200, false);
+  const blink = useRef(new Animated.Value(0)).current;
+  const fills = useRef([0, 1, 2, 3, 4].map(() => new Animated.Value(0))).current;
+  useEffect(() => {
+    const l = Animated.loop(Animated.sequence([Animated.timing(blink, { toValue: 1, duration: 450, useNativeDriver: true }), Animated.timing(blink, { toValue: 0, duration: 450, useNativeDriver: true })]));
+    l.start();
+    return () => l.stop();
+  }, []);
+  useEffect(() => {
+    if (sweep) return;
+    fills.forEach((f, k) => Animated.timing(f, { toValue: Math.max(0, Math.min(1, pct! * 5 - k)), duration: 400, useNativeDriver: false }).start());
+  }, [pct, sweep]);
+  const waiting = sweep ? -1 : pct! < 1 ? Math.floor(pct! * 5 + 0.0001) : -1;
+  return (
+    <Animated.View style={{ ...FILL, flexDirection: 'row', backgroundColor: '#E9E9EF', opacity: sweep ? s.interpolate({ inputRange: [0, 0.88, 1], outputRange: [1, 1, 0] }) : 1 }}>
+      {[0, 1, 2, 3, 4].map((k) => (
+        <View key={k} style={{ flex: 1, borderLeftWidth: k ? 1 : 0, borderLeftColor: '#B9B9C2', overflow: 'hidden' }}>
+          <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: on, width: sweep ? s.interpolate({ inputRange: [k * 0.16, (k + 1) * 0.16], outputRange: ['0%', '100%'], extrapolate: 'clamp' }) : fills[k].interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
+          {waiting === k && <Animated.View style={{ ...FILL, backgroundColor: on, opacity: blink }} />}
+        </View>
+      ))}
+    </Animated.View>
+  );
+}
+
+/** A ring that grows and fades around the pill: over and over (inviting a tap) or once per `burst`. */
+function Ring({ color, loop, burst }: { color: string; loop: boolean; burst: number }) {
+  const r = useRef(new Animated.Value(1)).current;
+  const seen = useRef(burst);
+  useEffect(() => {
+    if (loop) {
+      r.setValue(0);
+      const l = Animated.loop(Animated.timing(r, { toValue: 1, duration: 1800, easing: Easing.out(Easing.cubic), useNativeDriver: true }));
+      l.start();
+      return () => l.stop();
+    }
+    if (burst !== seen.current) {
+      seen.current = burst;
+      r.setValue(0);
+      Animated.timing(r, { toValue: 1, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    } else r.setValue(1); // nothing to show: the ring is invisible at 1
+  }, [loop, burst]);
+  return <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, width: 96, height: 28, borderRadius: 14, borderWidth: 2, borderColor: color, opacity: r.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }), transform: [{ scaleX: r.interpolate({ inputRange: [0, 1], outputRange: [1, 1.3] }) }, { scaleY: r.interpolate({ inputRange: [0, 1], outputRange: [1, 1.5] }) }] }} />;
+}
+
+/** Changing from one face to another: the old one lifts away while the new one pops in. */
+function Swap({ k, children }: { k: string; children: ReactNode }) {
+  const t = useRef(new Animated.Value(1)).current;
+  const last = useRef<{ k: string; node: ReactNode }>({ k, node: children });
+  const [prev, setPrev] = useState<ReactNode>(null);
+  useEffect(() => {
+    if (last.current.k !== k) {
+      setPrev(last.current.node);
+      t.setValue(0);
+      Animated.timing(t, { toValue: 1, duration: 350, easing: Easing.bezier(0.2, 1.2, 0.3, 1), useNativeDriver: true }).start(({ finished }) => { if (finished) setPrev(null); });
+    }
+    last.current = { k, node: children };
+  });
+  return (
+    <View style={FILL}>
+      {prev !== null && <Animated.View pointerEvents="none" style={{ ...FILL, opacity: t.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp' }), transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [0, -10] }) }] }}>{prev}</Animated.View>}
+      <Animated.View style={{ ...FILL, opacity: t.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }}>{children}</Animated.View>
+    </View>
+  );
+}
+
+/** The pill in the notch: what the app is doing right now. Every change glides: the colour fades, the pill swells a little and the old face gives way to the new one. For sending, receiving, updating and uploading the word shows for a second, then a bar of 5 parts shows how far it is (`pct`, 0 to 1; no `pct` = the parts fill again and again). */
+export function StatusPill({ mode, pct, onPress }: { mode: PillMode; pct?: number; onPress?: () => void }) {
+  const [flash, setFlash] = useState(false);
+  const [burst, setBurst] = useState(0);
+  const bar = BAR[mode];
   useEffect(() => {
     if (!bar) return;
     setFlash(true);
     const id = setTimeout(() => setFlash(false), 1000);
     return () => clearTimeout(id);
   }, [mode]);
-  const base: ViewStyle = { width: 96, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, overflow: 'hidden' };
+  // the colour fades from the old one to the new one
+  const target = bar ? (flash ? bar.flash : '#E9E9EF') : PILL_BG[mode] ?? '#1E2B24';
+  const [bg, setBg] = useState({ from: target, to: target });
+  const cv = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (target === bg.to) return;
+    setBg({ from: bg.to, to: target });
+    cv.setValue(0);
+    Animated.timing(cv, { toValue: 1, duration: 350, useNativeDriver: false }).start();
+  }, [target]);
+  // the pill swells a little at every change, and rings once when something finishes
+  const sc = useRef(new Animated.Value(1)).current;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    Animated.sequence([Animated.timing(sc, { toValue: 1.1, duration: 140, useNativeDriver: true }), Animated.timing(sc, { toValue: 1, duration: 220, useNativeDriver: true })]).start();
+    if (mode === 'synced') setBurst((n) => n + 1);
+  }, [mode]);
+  useEffect(() => { if (bar && pct !== undefined && pct >= 1) setBurst((n) => n + 1); }, [pct]);
   const label: Record<PillMode, string> = { loading: 'Loading', upload: 'Uploading', update: 'Update available. Tap to install', check: 'Data waiting. Tap to save online', synced: 'All saved online. Tap to check again', offline: 'No internet', send: 'Sending', receive: 'Receiving', updating: 'Updating' };
-  const segments = (filled: number, color: string) => (
-    <View style={[base, { backgroundColor: '#E9E9EF', gap: 0, alignItems: 'stretch' }]}>
-      {[0, 1, 2, 3, 4].map((k) => <View key={k} style={{ flex: 1, backgroundColor: k < filled ? color : 'transparent', borderLeftWidth: k ? 1 : 0, borderLeftColor: '#B9B9C2' }} />)}
-    </View>
-  );
   let body: ReactNode;
+  let key: string = mode;
   if (bar && flash) {
-    body = <View style={[base, { backgroundColor: bar.flash, gap: 5 }]}><Ico name={bar.icon} size={13} color="#1C1C20" sw={2.8} /><T size={13} bold color="#1C1C20">{bar.word}</T></View>;
+    key = `${mode}-word`;
+    body = <View style={CENTER}><LoopIcon name={bar.icon} color="#1C1C20" kind={bar.loop} /><T size={13} bold color="#1C1C20">{bar.word}</T></View>;
   } else if (bar) {
-    body = segments(Math.round(Math.max(0, Math.min(1, pct)) * 5), bar.on);
+    key = `${mode}-bar`;
+    body = <Bar pct={pct} on={bar.on} />;
   } else if (mode === 'offline') {
-    body = <View style={[base, { backgroundColor: '#55555E' }]}><Ico name="wifiOff" size={14} color="#FFFFFF" sw={2.4} /><T size={13} bold color="#FFFFFF">Offline</T></View>;
+    body = <Shaky><Ico name="wifiOff" size={14} color="#FFFFFF" sw={2.4} /><T size={13} bold color="#FFFFFF">Offline</T></Shaky>;
   } else if (mode === 'loading') {
-    body = (
-      <View style={[base, { backgroundColor: '#3B7BF0' }]}>
-        <T size={13} bold color="#FFFFFF">Loading</T>
-        <View style={{ flexDirection: 'row', gap: 3 }}>{[0, 1, 2].map((k) => <View key={k} style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#FFFFFF', opacity: step % 3 === k ? 1 : 0.35 }} />)}</View>
-      </View>
-    );
-  } else if (mode === 'upload') {
-    body = segments((step % 5) + 1, '#F59E3F');
+    body = <View style={{ ...CENTER, gap: 6 }}><T size={13} bold color="#FFFFFF">Loading</T><Dots /></View>;
   } else if (mode === 'update') {
-    body = <View style={[base, { backgroundColor: '#7B61E6' }]}><Ico name="download" size={15} color="#FFFFFF" sw={2.4} /><T size={13} bold color="#FFFFFF">Update</T></View>;
+    body = <View style={CENTER}><LoopIcon name="download" color="#FFFFFF" kind="bob" size={15} /><T size={13} bold color="#FFFFFF">Update</T></View>;
   } else if (mode === 'check') {
-    body = <View style={[base, { backgroundColor: '#2E9E6B' }]}><Ico name="check" size={15} color="#FFFFFF" sw={2.6} /><T size={13} bold color="#FFFFFF">Check</T></View>;
+    body = <View style={CENTER}><Tick color="#FFFFFF" /><T size={13} bold color="#FFFFFF">Check</T></View>;
   } else {
-    body = <View style={[base, { backgroundColor: '#1E2B24' }]}><Ico name="check" size={14} color="#7FD3A6" sw={2.6} /><T size={12} bold color="#7FD3A6">Synced</T></View>;
+    body = <View style={CENTER}><Tick color="#7FD3A6" size={14} /><T size={12} bold color="#7FD3A6">Synced</T></View>;
   }
+  const ringColor = bar ? bar.on : mode === 'update' ? '#7B61E6' : mode === 'check' ? '#2E9E6B' : '#7FD3A6';
   const busy = mode === 'loading' || mode === 'upload' || mode === 'send' || mode === 'receive' || mode === 'updating' || mode === 'offline';
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label[mode]} disabled={!onPress || busy} onPress={onPress}>{body}</Pressable>
+    <Pressable accessibilityRole="button" accessibilityLabel={label[mode]} disabled={!onPress || busy} onPress={onPress}>
+      <View style={{ width: 96, height: 28 }}>
+        <Ring color={ringColor} loop={mode === 'update' || mode === 'check'} burst={burst} />
+        <Animated.View style={{ width: 96, height: 28, borderRadius: 14, overflow: 'hidden', backgroundColor: cv.interpolate({ inputRange: [0, 1], outputRange: [bg.from, bg.to] }), transform: [{ scale: sc }] }}>
+          <Swap k={key}>{body}</Swap>
+        </Animated.View>
+      </View>
+    </Pressable>
   );
 }
 
