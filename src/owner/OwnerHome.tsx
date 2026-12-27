@@ -1,8 +1,7 @@
 import Attention from './Attention';
-import { usePull } from '../Pull';
 import SyncStrip from '../SyncStrip';
 import ClockWarning from '../ClockWarning';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { all, floatFor, getMeta, spaceInfo, useData } from '../db';
 import { change, dateText, dayKey, dayAt, lastDays, oldestNotGiven, owed as owing, summary, toGive } from '../logic';
 import { Nav } from '../nav';
@@ -12,7 +11,7 @@ import { signedIn } from '../sync';
 import { Btn, C, Card, Row, T, confirm, money } from '../ui';
 import Calculator from '../calculator';
 import { usePill } from '../status';
-import { moneyC, Band, ChartCard, Chip, DropMenu, ItemsBlock, Sheet2, StatusPill, Tile, W, WalletTop, Ico } from '../wallet';
+import { moneyC, Band, ChartCard, Chip, DropMenu, ItemsBlock, Sheet2, SplitPage, StatusPill, Tile, W, WalletTop, Ico } from '../wallet';
 import { useState } from 'react';
 
 /** The owner's first screen: today at a glance, the week chart, and what needs attention. */
@@ -41,8 +40,8 @@ export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; 
   ];
 
   return (
-    <ScrollView style={{ backgroundColor: W.dark }} refreshControl={usePull()} contentContainerStyle={{ flexGrow: 1 }}>
-      <WalletTop
+    <SplitPage menu={() => setMenu(true)} amount={moneyC(s.total)} top={<>
+      <WalletTop hideMenu
         hello={`Hi ${getMeta('name') || 'there'}!`} line="Here are today's sales of all branches" amount={s.total} menu={() => setMenu(true)}
         pill={pill.mode ? <StatusPill mode={pill.mode} pct={pill.pct} onPress={pill.press} /> : null}
         chips={<>
@@ -51,8 +50,10 @@ export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; 
         </>}
       />
       <Band left={{ label: 'Branches', icon: 'store', badge: membersCached().filter((m) => m.status === 'pending').length, onPress: () => nav.go({ name: 'branches' }) }} mid={{ label: 'Reports', icon: 'bars', onPress: () => nav.go({ name: 'ownerReports' }) }} right={{ label: 'History', icon: 'clock', onPress: () => nav.go({ name: 'history' }) }} />
+    </>} overlays={<>
       <DropMenu visible={menu} close={() => setMenu(false)} rows={[{ key: 'settings', title: 'Settings', sub: 'Shop, backup, alerts', icon: 'gear', onPress: () => nav.go({ name: 'settings' }) }]} />
       <DropMenu visible={picker} close={() => setPicker(false)} right={false} rows={[{ id: 'all', name: 'All branches' }, ...branches].map((x) => ({ key: x.id, title: x.name, on: pick === x.id, onPress: () => setPick(x.id) }))} />
+    </>}>
       <Sheet2 enter>
         <ItemsBlock
           tiles={[
@@ -128,6 +129,6 @@ export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; 
       <Attention nav={nav} pick={pick} branchOf={branchOf} low={low} cash={waitingCash} unpaid={unpaid} owed={owed} />
       {getMeta('refresh') ? null : <T color={C.red}>Not signed in. Open Settings and sign in to get the shop's data.</T>}
       </Sheet2>
-    </ScrollView>
+    </SplitPage>
   );
 }

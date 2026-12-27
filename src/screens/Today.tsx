@@ -1,8 +1,7 @@
-import { usePull } from '../Pull';
 import SyncStrip from '../SyncStrip';
 import ClockWarning from '../ClockWarning';
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Calculator from '../calculator';
 import { all, floatFor, getMeta, givenDays, put, useData } from '../db';
 import DayGive from '../DayGive';
@@ -13,7 +12,7 @@ import { dayReport, handover, lowStock, share, sms } from '../report';
 import { sync } from '../sync';
 import { Btn, C, Card, Field, Icon, Popup, Row, T, confirm, money, num } from '../ui';
 import { usePill } from '../status';
-import { moneyC, Band, ChartCard, Chip, DropMenu, Ico, ItemsBlock, ListRow, Sheet2, StatusPill, Tile, W, WalletTop } from '../wallet';
+import { moneyC, Band, ChartCard, Chip, DropMenu, Ico, ItemsBlock, ListRow, Sheet2, SplitPage, StatusPill, Tile, W, WalletTop } from '../wallet';
 
 export default function Today({ nav }: { nav: Nav }) {
   useData();
@@ -54,8 +53,8 @@ export default function Today({ nav }: { nav: Nav }) {
   const byWay = (m: string) => live.filter((x) => x.method === m).reduce((a, x) => a + x.agreed, 0);
   const parts = [{ label: 'Cash', amount: byWay('cash'), color: '#8F5FDB' }, { label: 'Bank', amount: byWay('bank'), color: '#DD3A22' }, { label: 'Telebirr', amount: byWay('telebirr'), color: '#FA9433' }];
   return (
-    <ScrollView style={{ backgroundColor: W.dark }} refreshControl={usePull()} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
-      <WalletTop
+    <SplitPage menu={() => setMenu(true)} plus={() => nav.go({ name: 'sale' })} amount={moneyC(s.total)} forceFull={float !== null} top={<>
+      <WalletTop hideMenu
         hello={`Hi ${name || 'there'}!`} line="Here are today's sales" amount={s.total} parts={parts} menu={() => setMenu(true)}
         pill={pill.mode ? <StatusPill mode={pill.mode} pct={pill.pct} onPress={pill.press} /> : null}
         chips={<>
@@ -64,6 +63,7 @@ export default function Today({ nav }: { nav: Nav }) {
         </>}
       />
       <Band left={{ label: 'Shower', icon: 'shower', onPress: () => nav.go({ name: 'sale', shower: Date.now() }) }} mid={{ label: 'New sale', icon: 'plus', onPress: () => nav.go({ name: 'sale' }) }} right={{ label: 'History', icon: 'clock', onPress: () => nav.go({ name: 'history' }) }} />
+    </>} overlays={<>
       <DropMenu visible={menu} close={() => setMenu(false)} rows={[{ key: 'handover', title: 'Handover', sub: 'List, day report, SMS', icon: 'send', onPress: () => { setViaSms(false); setHand(true); } }, { key: 'settings', title: 'Settings', sub: 'Shop, backup, alerts', icon: 'gear', onPress: () => nav.go({ name: 'settings' }) }]} />
       <Popup visible={hand} close={() => setHand(false)}>
         <T size={22} bold>{viaSms ? 'Send by SMS' : 'Handover'}</T>
@@ -75,6 +75,7 @@ export default function Today({ nav }: { nav: Nav }) {
         ))}
         <Btn label={viaSms ? 'Back' : 'Close'} onPress={() => (viaSms ? setViaSms(false) : setHand(false))} />
       </Popup>
+    </>}>
       <Sheet2 enter>
         <ItemsBlock tiles={tiles} side={(w) => <ChartCard width={w} title="This Week" sub={`Today ${moneyC(s.total)}`} big={moneyC(weekTotal)} pct={change(weekTotal, lastWeek)} values={week} />} />
         <ClockWarning />
@@ -160,6 +161,6 @@ export default function Today({ nav }: { nav: Nav }) {
         </View>
       )}
       </Sheet2>
-    </ScrollView>
+    </SplitPage>
   );
 }

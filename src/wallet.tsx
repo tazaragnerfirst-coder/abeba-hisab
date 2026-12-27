@@ -1,10 +1,11 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Pressable, StyleProp, View, ViewStyle, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Modal, PanResponder, Pressable, ScrollView, StyleProp, View, ViewStyle, useWindowDimensions } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getMeta } from './db';
 import { Enter, quickFade, useCount, useEntrance } from './enter';
-import { T } from './ui';
+import { usePull } from './Pull';
+import { C, T } from './ui';
 
 /** Colours of the wallet-style home pages (worker Today, owner Home). */
 export const W = { dark: '#0E0E11', lilac: '#D3D0E5', chip: '#E9E6F3', soft: '#57537A', band: '#4A4A52', sheet: '#E3E3E6', tile: '#F6F6F7', row: '#F6F6F7', shade: '#CFCFD3', mute: '#6A6A72' };
@@ -135,7 +136,7 @@ function Arcs({ parts, total }: { parts: Part[]; total: number }) {
   );
 }
 
-export function WalletTop({ hello, line, amount, chips, menu, pill, parts }: { hello: string; line: string; amount: number; chips: ReactNode; menu: () => void; pill: ReactNode; parts?: Part[] }) {
+export function WalletTop({ hello, line, amount, chips, menu, pill, parts, hideMenu }: { hello: string; line: string; amount: number; chips: ReactNode; menu: () => void; pill: ReactNode; parts?: Part[]; hideMenu?: boolean }) {
   const top = useSafeAreaInsets().top;
   const { width } = useWindowDimensions();
   const group = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
@@ -153,9 +154,9 @@ export function WalletTop({ hello, line, amount, chips, menu, pill, parts }: { h
           <View style={{ width: Math.min(230, width - 120) }}>
             <T size={16} color={W.soft} bold><T size={16} bold color={W.dark}>{hello}</T> {line}</T>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Menu" onPress={menu} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: W.chip, alignItems: 'center', justifyContent: 'center' }}>
+          {hideMenu ? <View style={{ width: 54, height: 54 }} /> : <Pressable accessibilityRole="button" accessibilityLabel="Menu" onPress={menu} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: W.chip, alignItems: 'center', justifyContent: 'center' }}>
             <Ico name="burger" size={24} sw={2} />
-          </Pressable>
+          </Pressable>}
         </View>
         {parts ? (
           <>
@@ -393,3 +394,81 @@ export const moneyC = (n: number) => {
   const cents = Math.round((Math.abs(n) - Math.floor(Math.abs(n))) * 100);
   return `${n < 0 ? '-' : ''}${whole}${cents ? `.${String(cents).padStart(2, '0')}` : ''}`;
 };
+
+
+/**
+ * Home page in two parts: the wallet on top and the grey sheet below.
+ * Pull the sheet up (anywhere on it) and the top part slides away, so the sheet becomes the whole page.
+ * To bring the top back, hold the little handle at the top of the sheet and drag it down.
+ * The menu button floats above both parts, and the "+" (when given) floats once the sheet is full.
+ */
+export function SplitPage({ top, overlays, menu, plus, amount, title = 'Today', forceFull, children }: { top: ReactNode; overlays?: ReactNode; menu: () => void; plus?: () => void; amount: string; title?: string; forceFull?: boolean; children: ReactNode }) {
+  const ins = useSafeAreaInsets();
+  const refresh = usePull();
+  const [topH, setTopH] = useState(0);
+  const [full, setFull] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const p = useRef(new Animated.Value(0)).current; // 0 = top part shown, 1 = sheet is the whole page
+  const pv = useRef(0);
+  const start = useRef(0);
+  const head = ins.top + 62;
+  const range = useRef(1);
+  range.current = Math.max(topH - head, 1);
+  useEffect(() => {
+    const id = p.addListener(({ value }) => { pv.current = value; setFull(value > 0.98); });
+    return () => p.removeListener(id);
+  }, [p]);
+  const go = (to: number) => { p.stopAnimation(); Animated.timing(p, { toValue: to, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); };
+  useEffect(() => { if (forceFull) go(1); }, [forceFull]);
+  // anywhere = the sheet itself (only pulling up); otherwise the handle (both ways)
+  const pan = (anywhere: boolean) => PanResponder.create({
+    onStartShouldSetPanResponder: () => !anywhere,
+    onMoveShouldSetPanResponderCapture: (_, g) => {
+      if (Math.abs(g.dy) < 8 || Math.abs(g.dy) < Math.abs(g.dx) * 1.5) return false;
+      return anywhere ? g.dy < 0 && pv.current < 0.999 : true;
+    },
+    onPanResponderGrant: () => { start.current = pv.current; p.stopAnimation(); },
+    onPanResponderMove: (_, g) => p.setValue(Math.min(1, Math.max(0, start.current - g.dy / range.current))),
+    onPanResponderRelease: (_, g) => go(g.vy < -0.4 ? 1 : g.vy > 0.4 ? 0 : pv.current > 0.5 ? 1 : 0),
+    onPanResponderTerminate: () => go(pv.current > 0.5 ? 1 : 0),
+    onPanResponderTerminationRequest: () => false,
+  });
+  const sheetPan = useRef(pan(true)).current;
+  const handlePan = useRef(pan(false)).current;
+  return (
+    <View style={{ flex: 1, backgroundColor: W.dark }}>
+      <Animated.View pointerEvents={full ? 'none' : 'auto'} style={{ overflow: 'hidden', height: topH ? p.interpolate({ inputRange: [0, 1], outputRange: [topH, 0] }) : undefined }}>
+        <Animated.View onLayout={(e) => setTopH(e.nativeEvent.layout.height)} style={topH ? { position: 'absolute', left: 0, right: 0, top: 0, transform: [{ translateY: p.interpolate({ inputRange: [0, 1], outputRange: [0, -topH] }) }] } : undefined}>{top}</Animated.View>
+      </Animated.View>
+      <Animated.View style={{ overflow: 'hidden', opacity: p, height: p.interpolate({ inputRange: [0, 1], outputRange: [0, head] }) }}>
+        <View style={{ height: head, paddingTop: ins.top + 8, paddingLeft: 24, paddingRight: 96 }}>
+          <T size={13} bold color="#B9B6D0">{title}</T>
+          <T size={24} bold color="#FFFFFF" lines={1}>{amount} ETB</T>
+        </View>
+      </Animated.View>
+      <View style={{ flex: 1 }} {...sheetPan.panHandlers}>
+        <ScrollView refreshControl={refresh} scrollEnabled={full} onScroll={(e) => { const s = e.nativeEvent.contentOffset.y > 4; if (s !== scrolled) setScrolled(s); }} scrollEventThrottle={16} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
+          {children}
+          <View style={{ flex: 1, minHeight: plus ? 90 : 0, backgroundColor: W.sheet }} />
+        </ScrollView>
+      </View>
+      {/* the handle: always at the top edge of the sheet, wide enough to grab; its mark is drawn here once the sheet's own has scrolled away */}
+      <Animated.View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: topH ? p.interpolate({ inputRange: [0, 1], outputRange: [topH, head] }) : head, height: 40, alignItems: 'center', zIndex: 15 }}>
+        <View accessibilityLabel="Drag down to show the top part" {...handlePan.panHandlers} style={{ width: 150, height: 40, alignItems: 'center', paddingTop: 8 }}>
+          <Animated.View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: '#8A8A90', opacity: scrolled ? p : 0 }} />
+        </View>
+      </Animated.View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Menu" onPress={menu} style={{ position: 'absolute', right: 24, top: ins.top + 20, width: 54, height: 54, borderRadius: 27, backgroundColor: W.chip, alignItems: 'center', justifyContent: 'center', zIndex: 20, elevation: full ? 6 : 0 }}>
+        <Ico name="burger" size={24} sw={2} />
+      </Pressable>
+      {plus && (
+        <Animated.View pointerEvents={full ? 'auto' : 'none'} style={{ position: 'absolute', right: 20, bottom: ins.bottom + 20, zIndex: 20, opacity: p, transform: [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="New sale" onPress={plus} style={({ pressed }) => ({ width: 62, height: 62, borderRadius: 22, backgroundColor: C.orange, alignItems: 'center', justifyContent: 'center', elevation: 6, opacity: pressed ? 0.85 : 1 })}>
+            <Ico name="plus" size={28} sw={2.8} />
+          </Pressable>
+        </Animated.View>
+      )}
+      {overlays}
+    </View>
+  );
+}
