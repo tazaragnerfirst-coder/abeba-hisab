@@ -6,7 +6,7 @@ import Calculator from '../calculator';
 import { all, floatFor, getMeta, givenDays, put, useData } from '../db';
 import DayGive from '../DayGive';
 import { addPayment, cashByDay, change, changeOf, dateText, dayKey, describe, figures, howPaid, lastDays, owed as owing, summary, timeText, toGive } from '../logic';
-import { Nav } from '../nav';
+import { Cart, Nav } from '../nav';
 import { Cut, Entry, Paper } from '../receipt';
 import { dayReport, handover, lowStock, share, sms } from '../report';
 import { sync } from '../sync';
@@ -14,8 +14,11 @@ import { Btn, C, Card, Field, Icon, Popup, Row, T, confirm, money, num } from '.
 import { usePill } from '../status';
 import { moneyC, Band, ChartCard, Chip, DropMenu, Ico, ItemsBlock, ListRow, Sheet2, SplitPage, StatusPill, Tile, W, WalletTop } from '../wallet';
 
-export default function Today({ nav }: { nav: Nav }) {
+export default function Today({ nav, cart }: { nav: Nav; cart: Cart }) {
   useData();
+  // bills that were started but not charged yet: those with a shower count on Shower, the rest on New sale
+  const showerBills = cart.list.filter((b) => b.lines.some((l) => l.itemId === 'shower'));
+  const otherBills = cart.list.length - showerBills.length;
   const now = Date.now();
   const key = dayKey(now);
   const sales = all('sales');
@@ -62,7 +65,7 @@ export default function Today({ nav }: { nav: Nav }) {
           {s.float > 0 && <Chip><T size={13} bold color={W.soft} style={{ marginLeft: 6 }}>Cash start {money(s.float)}</T></Chip>}
         </>}
       />
-      <Band left={{ label: 'Shower', icon: 'shower', onPress: () => nav.go({ name: 'sale', shower: Date.now() }) }} mid={{ label: 'New sale', icon: 'plus', onPress: () => nav.go({ name: 'sale' }) }} right={{ label: 'History', icon: 'clock', onPress: () => nav.go({ name: 'history' }) }} />
+      <Band left={{ label: 'Shower', icon: 'shower', badge: showerBills.length, onPress: () => nav.go({ name: 'sale', shower: Date.now() }) }} mid={{ label: 'New sale', icon: 'plus', badge: otherBills, onPress: () => nav.go({ name: 'sale' }) }} right={{ label: 'History', icon: 'clock', onPress: () => nav.go({ name: 'history' }) }} />
     </>} overlays={<>
       <DropMenu visible={menu} close={() => setMenu(false)} rows={[{ key: 'handover', title: 'Handover', sub: 'List, day report, SMS', icon: 'send', onPress: () => { setViaSms(false); setHand(true); } }, { key: 'settings', title: 'Settings', sub: 'Shop, backup, alerts', icon: 'gear', onPress: () => nav.go({ name: 'settings' }) }]} />
       <Popup visible={hand} close={() => setHand(false)}>
@@ -77,6 +80,22 @@ export default function Today({ nav }: { nav: Nav }) {
       </Popup>
     </>}>
       <Sheet2 enter>
+        {cart.list.length > 0 && (
+          <Card enter={0.8} style={{ gap: 6, borderWidth: 2, borderColor: C.orange, backgroundColor: '#FFF6EC' }}>
+            <Pressable accessibilityRole="button" onPress={() => nav.go({ name: 'sale' })}>
+              <Row style={{ justifyContent: 'space-between' }}><T bold>Not charged yet ({cart.list.length})</T><T size={13} color={C.muted}>Open ▸</T></Row>
+            </Pressable>
+            {cart.list.slice(0, 5).map((b, n) => (
+              <Pressable key={b.id} accessibilityRole="button" onPress={() => { cart.select(b.id); nav.go({ name: 'sale' }); }} style={{ borderTopWidth: 1, borderTopColor: C.soft, paddingTop: 6 }}>
+                <Row style={{ justifyContent: 'space-between' }}>
+                  <View style={{ flex: 1 }}><T lines={1}>{b.tag || `Bill ${n + 1}`}</T><T size={12} color={C.muted} lines={1}>{b.lines.map((l) => `${l.qty > 1 ? `${l.qty}× ` : ''}${l.name}`).join(', ')}</T></View>
+                  <T bold>{money(b.lines.reduce((a, l) => a + l.ask * l.qty, 0))}</T>
+                </Row>
+              </Pressable>
+            ))}
+            {cart.list.length > 5 && <T size={12} color={C.muted}>+{cart.list.length - 5} more</T>}
+          </Card>
+        )}
         <ItemsBlock tiles={tiles} side={(w) => <ChartCard width={w} title="This Week" sub={`Today ${moneyC(s.total)}`} big={moneyC(weekTotal)} pct={change(weekTotal, lastWeek)} values={week} />} />
         <ClockWarning />
         <SyncStrip issuesOnly />

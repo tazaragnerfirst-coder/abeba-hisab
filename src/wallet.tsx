@@ -199,7 +199,7 @@ export const Chip = ({ children, onPress }: { children: ReactNode; onPress?: () 
 );
 
 /** The black band under the header: three big buttons, the middle one a lilac square. */
-export function Band({ left, mid, right }: { left: { label: string; icon: string; badge?: number; onPress: () => void }; mid: { label: string; icon: string; onPress: () => void }; right: { label: string; icon: string; onPress: () => void } }) {
+export function Band({ left, mid, right }: { left: { label: string; icon: string; badge?: number; onPress: () => void }; mid: { label: string; icon: string; badge?: number; onPress: () => void }; right: { label: string; icon: string; onPress: () => void } }) {
   const big = (b: { label: string; icon: string; badge?: number; onPress: () => void }) => (
     <Pressable key={b.label} accessibilityRole="button" onPress={b.onPress} style={({ pressed }) => [{ flex: 1, height: 54, borderRadius: 18, backgroundColor: W.band, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 }, pressed && { opacity: 0.7 }]}>
       <T size={16} bold color="#FFFFFF">{b.label}</T>
@@ -212,6 +212,7 @@ export function Band({ left, mid, right }: { left: { label: string; icon: string
       {big(left)}
       <Pressable accessibilityRole="button" accessibilityLabel={mid.label} onPress={mid.onPress} style={({ pressed }) => [{ width: 54, height: 54, borderRadius: 18, backgroundColor: W.lilac, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.7 }]}>
         <Ico name={mid.icon} size={26} sw={2.6} />
+        {!!mid.badge && <View style={{ position: 'absolute', right: -4, top: -6, minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: '#E5484D', borderWidth: 2, borderColor: W.dark, alignItems: 'center', justifyContent: 'center' }}><T size={12} bold color="#FFFFFF">{mid.badge}</T></View>}
       </Pressable>
       {big(right)}
     </View>

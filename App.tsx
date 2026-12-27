@@ -97,7 +97,7 @@ function WorkerApp() {
     switch (route.name) {
       case 'sale': return null; // always drawn below, so coming back is instant
       case 'charge': return <Charge key={route.id} nav={nav} cart={cart} id={route.id} />;
-      case 'today': return <Today nav={nav} />;
+      case 'today': return <Today nav={nav} cart={cart} />;
       case 'history': return <History nav={nav} />;
       case 'report': return <Report nav={nav} />;
       case 'saleView': return <SaleView key={route.id} nav={nav} id={route.id} />;
