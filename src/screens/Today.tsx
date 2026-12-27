@@ -80,22 +80,6 @@ export default function Today({ nav, cart }: { nav: Nav; cart: Cart }) {
       </Popup>
     </>}>
       <Sheet2 enter>
-        {cart.list.length > 0 && (
-          <Card enter={0.8} style={{ gap: 6, borderWidth: 2, borderColor: C.orange, backgroundColor: '#FFF6EC' }}>
-            <Pressable accessibilityRole="button" onPress={() => nav.go({ name: 'sale' })}>
-              <Row style={{ justifyContent: 'space-between' }}><T bold>Not charged yet ({cart.list.length})</T><T size={13} color={C.muted}>Open ▸</T></Row>
-            </Pressable>
-            {cart.list.slice(0, 5).map((b, n) => (
-              <Pressable key={b.id} accessibilityRole="button" onPress={() => { cart.select(b.id); nav.go({ name: 'sale' }); }} style={{ borderTopWidth: 1, borderTopColor: C.soft, paddingTop: 6 }}>
-                <Row style={{ justifyContent: 'space-between' }}>
-                  <View style={{ flex: 1 }}><T lines={1}>{b.tag || `Bill ${n + 1}`}</T><T size={12} color={C.muted} lines={1}>{b.lines.map((l) => `${l.qty > 1 ? `${l.qty}× ` : ''}${l.name}`).join(', ')}</T></View>
-                  <T bold>{money(b.lines.reduce((a, l) => a + l.ask * l.qty, 0))}</T>
-                </Row>
-              </Pressable>
-            ))}
-            {cart.list.length > 5 && <T size={12} color={C.muted}>+{cart.list.length - 5} more</T>}
-          </Card>
-        )}
         <ItemsBlock tiles={tiles} side={(w) => <ChartCard width={w} title="This Week" sub={`Today ${moneyC(s.total)}`} big={moneyC(weekTotal)} pct={change(weekTotal, lastWeek)} values={week} />} />
         <ClockWarning />
         <SyncStrip issuesOnly />
