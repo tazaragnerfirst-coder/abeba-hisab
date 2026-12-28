@@ -250,8 +250,11 @@ export function StatusPill({ mode, pct, onPress }: { mode: PillMode; pct?: numbe
     <Pressable accessibilityRole="button" accessibilityLabel={label[mode]} disabled={!onPress || busy} onPress={onPress}>
       <View style={{ width: 96, height: 28 }}>
         <Ring color={ringColor} loop={mode === 'update' || mode === 'check'} burst={burst} />
-        <Animated.View style={{ width: 96, height: 28, borderRadius: 14, overflow: 'hidden', backgroundColor: cv.interpolate({ inputRange: [0, 1], outputRange: [bg.from, bg.to] }), transform: [{ scale: sc }] }}>
-          <Swap k={key}>{body}</Swap>
+        {/* the swelling (native driver) and the colour (JS driver) must live on two different views, or React Native throws */}
+        <Animated.View style={{ width: 96, height: 28, transform: [{ scale: sc }] }}>
+          <Animated.View style={{ width: 96, height: 28, borderRadius: 14, overflow: 'hidden', backgroundColor: cv.interpolate({ inputRange: [0, 1], outputRange: [bg.from, bg.to] }) }}>
+            <Swap k={key}>{body}</Swap>
+          </Animated.View>
         </Animated.View>
       </View>
     </Pressable>
