@@ -36,7 +36,7 @@ export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; 
   const branchOf = (id: string) => branchSales.find((b) => b.sales.some((x) => x.id === id))?.name ?? '';
   const waitingCash = branchSales.map((b) => ({ name: b.name, give: toGive(b.sales, b.given), since: oldestNotGiven(b.sales, b.given) })).filter((b) => b.give > 0);
   const tiles: [string, number, boolean?][] = [
-    ['Cash in drawer', s.cash], ['Telebirr', s.telebirr], ['Bank', s.bank], ['Not paid (short)', s.short, s.short > 0],
+    ['Cash today', s.cash - s.float], ['Telebirr', s.telebirr], ['Bank', s.bank], ['Not paid (short)', s.short, s.short > 0],
   ];
 
   return (
