@@ -57,7 +57,7 @@ export default function Today({ nav, cart }: { nav: Nav; cart: Cart }) {
   const parts = [{ label: 'Cash', amount: byWay('cash'), color: '#8F5FDB' }, { label: 'Bank', amount: byWay('bank'), color: '#DD3A22' }, { label: 'Telebirr', amount: byWay('telebirr'), color: '#FA9433' }];
   return (
     <SplitPage menu={() => setMenu(true)} plus={() => nav.go({ name: 'sale' })} amount={moneyC(s.total)} forceFull={float !== null} top={<>
-      <WalletTop hideMenu
+      <WalletTop
         hello={`Hi ${name || 'there'}!`} line="Here are today's sales" amount={s.total} parts={parts} menu={() => setMenu(true)}
         pill={pill.mode ? <StatusPill mode={pill.mode} pct={pill.pct} onPress={pill.press} /> : null}
         chips={<>

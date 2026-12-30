@@ -41,7 +41,7 @@ export default function OwnerHome({ nav, pick, setPick, branches }: { nav: Nav; 
 
   return (
     <SplitPage menu={() => setMenu(true)} amount={moneyC(s.total)} top={<>
-      <WalletTop hideMenu
+      <WalletTop
         hello={`Hi ${getMeta('name') || 'there'}!`} line="Here are today's sales of all branches" amount={s.total} menu={() => setMenu(true)}
         pill={pill.mode ? <StatusPill mode={pill.mode} pct={pill.pct} onPress={pill.press} /> : null}
         chips={<>

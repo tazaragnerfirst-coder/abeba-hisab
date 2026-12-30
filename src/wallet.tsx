@@ -138,7 +138,7 @@ function Bar({ pct, on }: { pct?: number; on: string }) {
   }, []);
   useEffect(() => {
     if (sweep) return;
-    fills.forEach((f, k) => Animated.timing(f, { toValue: Math.max(0, Math.min(1, pct! * 5 - k)), duration: 400, useNativeDriver: false }).start());
+    fills.forEach((f, k) => Animated.timing(f, { toValue: k < Math.floor(pct! * 5 + 0.0001) ? 1 : 0, duration: 400, useNativeDriver: false }).start());
   }, [pct, sweep]);
   const waiting = sweep ? -1 : pct! < 1 ? Math.floor(pct! * 5 + 0.0001) : -1;
   return (
@@ -252,6 +252,8 @@ export function StatusPill({ mode, pct, onPress }: { mode: PillMode; pct?: numbe
         <Ring color={ringColor} loop={mode === 'update' || mode === 'check'} burst={burst} />
         {/* the swelling (native driver) and the colour (JS driver) must live on two different views, or React Native throws */}
         <Animated.View style={{ width: 96, height: 28, transform: [{ scale: sc }] }}>
+          {/* the notch: the pill's own black border (5), so it swells together with the pill */}
+          <View pointerEvents="none" style={{ position: 'absolute', left: -5, top: -5, width: 106, height: 38, borderRadius: 19, backgroundColor: W.dark }} />
           <Animated.View style={{ width: 96, height: 28, borderRadius: 14, overflow: 'hidden', backgroundColor: cv.interpolate({ inputRange: [0, 1], outputRange: [bg.from, bg.to] }) }}>
             <Swap k={key}>{body}</Swap>
           </Animated.View>
@@ -332,8 +334,6 @@ export function WalletTop({ hello, line, amount, chips, menu, pill, parts, hideM
             <T size={size} bold style={{ textAlign: 'center', marginTop: 6, letterSpacing: -3, includeFontPadding: false }} lines={1}>{text}</T>
           </>
         )}
-        {/* the notch: the pill's own black border (5) around it, centred on the seam; the band behind stays straight */}
-        {!!pill && <View pointerEvents="none" style={{ position: 'absolute', alignSelf: 'center', bottom: -19, width: 106, height: 38, borderRadius: 19, backgroundColor: W.dark }} />}
       </View>
       <View style={{ alignItems: 'center', height: 28, marginTop: -14, zIndex: 5, elevation: 5 }}>{pill}</View>
     </Animated.View>
@@ -608,9 +608,12 @@ export function SplitPage({ top, overlays, menu, plus, amount, title = 'Today', 
           <Animated.View style={{ width: 40, height: 5, borderRadius: 3, backgroundColor: '#8A8A90', opacity: scrolled ? p : 0 }} />
         </View>
       </Animated.View>
-      <Pressable accessibilityRole="button" accessibilityLabel="Menu" onPress={menu} style={{ position: 'absolute', right: 24, top: ins.top + 20, width: 54, height: 54, borderRadius: 27, backgroundColor: W.chip, alignItems: 'center', justifyContent: 'center', zIndex: 20, elevation: full ? 6 : 0 }}>
-        <Ico name="burger" size={24} sw={2} />
-      </Pressable>
+      {/* the menu button floats only while the page is split (the top part is away); otherwise it is the top part's own */}
+      <Animated.View pointerEvents={full ? 'auto' : 'none'} style={{ position: 'absolute', right: 24, top: ins.top + 20, zIndex: 20, opacity: p }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Menu" onPress={menu} style={{ width: 54, height: 54, borderRadius: 27, backgroundColor: W.chip, alignItems: 'center', justifyContent: 'center', elevation: full ? 6 : 0 }}>
+          <Ico name="burger" size={24} sw={2} />
+        </Pressable>
+      </Animated.View>
       {plus && (
         <Animated.View pointerEvents={full ? 'auto' : 'none'} style={{ position: 'absolute', right: 20, bottom: ins.bottom + 20, zIndex: 20, opacity: p, transform: [{ scale: p.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }}>
           <Pressable accessibilityRole="button" accessibilityLabel="New sale" onPress={plus} style={({ pressed }) => ({ width: 62, height: 62, borderRadius: 22, backgroundColor: C.orange, alignItems: 'center', justifyContent: 'center', elevation: 6, opacity: pressed ? 0.85 : 1 })}>
