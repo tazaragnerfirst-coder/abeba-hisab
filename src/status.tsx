@@ -26,13 +26,13 @@ export function usePill(): { mode: PillMode | null; pct?: number; press?: () => 
   const [offline, setOffline] = useState(false);
   useEffect(() => NetInfo.addEventListener((s) => setOffline(s.isConnected === false || s.isInternetReachable === false)), []);
   const [restarting, setRestarting] = useState(false);
-  // "Uploading" stays up for at least 1.5 seconds so it can be seen
+  // sending, receiving and uploading stay up for at least 3 seconds (1 for the word, 2 for the bar) so they can be seen
   const [held, setHeld] = useState(false);
   const since = useRef(0);
   useEffect(() => {
     if (working) { if (!held) { since.current = Date.now(); setHeld(true); } return; }
     if (!held) return;
-    const t = setTimeout(() => setHeld(false), Math.max(0, 1500 - (Date.now() - since.current)));
+    const t = setTimeout(() => setHeld(false), Math.max(0, 3000 - (Date.now() - since.current)));
     return () => clearTimeout(t);
   }, [working, held]);
   useEffect(() => {

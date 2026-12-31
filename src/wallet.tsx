@@ -132,7 +132,7 @@ function Bar({ pct, on }: { pct?: number; on: string }) {
   const blink = useRef(new Animated.Value(0)).current;
   const fills = useRef([0, 1, 2, 3, 4].map(() => new Animated.Value(0))).current;
   useEffect(() => {
-    const l = Animated.loop(Animated.sequence([Animated.timing(blink, { toValue: 1, duration: 450, useNativeDriver: true }), Animated.timing(blink, { toValue: 0, duration: 450, useNativeDriver: true })]));
+    const l = Animated.loop(Animated.sequence([Animated.timing(blink, { toValue: 1, duration: 400, easing: Easing.inOut(Easing.quad), useNativeDriver: true }), Animated.timing(blink, { toValue: 0, duration: 400, easing: Easing.inOut(Easing.quad), useNativeDriver: true })]));
     l.start();
     return () => l.stop();
   }, []);
@@ -146,7 +146,7 @@ function Bar({ pct, on }: { pct?: number; on: string }) {
       {[0, 1, 2, 3, 4].map((k) => (
         <View key={k} style={{ flex: 1, borderLeftWidth: k ? 1 : 0, borderLeftColor: '#B9B9C2', overflow: 'hidden' }}>
           <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, backgroundColor: on, width: sweep ? s.interpolate({ inputRange: [k * 0.16, (k + 1) * 0.16], outputRange: ['0%', '100%'], extrapolate: 'clamp' }) : fills[k].interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }} />
-          {waiting === k && <Animated.View style={{ ...FILL, backgroundColor: on, opacity: blink }} />}
+          {waiting === k && <Animated.View style={{ ...FILL, backgroundColor: on, opacity: blink.interpolate({ inputRange: [0, 1], outputRange: [0.12, 1] }) }} />}
         </View>
       ))}
     </Animated.View>
@@ -182,14 +182,14 @@ function Swap({ k, children }: { k: string; children: ReactNode }) {
     if (last.current.k !== k) {
       setPrev(last.current.node);
       t.setValue(0);
-      Animated.timing(t, { toValue: 1, duration: 350, easing: Easing.bezier(0.2, 1.2, 0.3, 1), useNativeDriver: true }).start(({ finished }) => { if (finished) setPrev(null); });
+      Animated.timing(t, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(({ finished }) => { if (finished) setPrev(null); });
     }
     last.current = { k, node: children };
   });
   return (
     <View style={FILL}>
-      {prev !== null && <Animated.View pointerEvents="none" style={{ ...FILL, opacity: t.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp' }), transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [0, -10] }) }] }}>{prev}</Animated.View>}
-      <Animated.View style={{ ...FILL, opacity: t.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }}>{children}</Animated.View>
+      {prev !== null && <Animated.View pointerEvents="none" style={{ ...FILL, opacity: t.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp' }), transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [0, -9] }) }] }}>{prev}</Animated.View>}
+      <Animated.View style={{ ...FILL, opacity: t.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ translateY: t.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>{children}</Animated.View>
     </View>
   );
 }
