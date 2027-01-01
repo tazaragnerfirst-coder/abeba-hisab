@@ -1,0 +1,14 @@
+name = "abeba-bot"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+# looks for new alerts every 15 minutes
+[triggers]
+crons = ["*/15 * * * *"]
+
+# the bot's small memory: who the owner is, alert switch, what was already announced
+# (the deploy workflow creates this and fills in the id)
+[[kv_namespaces]]
+binding = "STATE"
+id = "REPLACE_WITH_KV_ID"

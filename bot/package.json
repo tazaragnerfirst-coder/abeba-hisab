@@ -1,0 +1,16 @@
+{
+  "name": "abeba-bot",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250101.0",
+    "typescript": "~6.0.3",
+    "wrangler": "^4.0.0",
+    "@types/node": "^22.0.0"
+  }
+}
