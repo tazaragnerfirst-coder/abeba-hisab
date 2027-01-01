@@ -9,6 +9,18 @@ const show = (why: string) => {
   document.body.appendChild(box);
 };
 
+// Opened from the owner's Telegram bot: the link carries the shop code (?shop=ABC123), so nobody types it.
+// It is used once: when this browser is not connected yet.
+async function connectFromLink() {
+  try {
+    const code = (new URLSearchParams(location.search).get('shop') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 6) return;
+    history.replaceState(null, '', location.pathname + location.hash);
+    const [{ getMeta }, { connectOwner }] = await Promise.all([import('./db'), import('./account')]);
+    if (!getMeta('shop')) await connectOwner(code, 'Owner');
+  } catch { /* the Connect card stays for a manual try */ }
+}
+
 // On the web the database engine loads in the background; wait for it before the app starts.
 export const start = () => {
   let running = false;
@@ -17,6 +29,6 @@ export const start = () => {
   window.addEventListener('error', (e) => { if (!running) show(`${e.message}${hint}`); });
   openDatabaseAsync('abeba.db')
     .then(() => import('../App'))
-    .then((m) => { clearTimeout(timer); running = true; registerRootComponent(m.default); })
+    .then((m) => { clearTimeout(timer); running = true; registerRootComponent(m.default); connectFromLink(); })
     .catch((e) => { clearTimeout(timer); show(`${e instanceof Error ? e.message : String(e)}${hint}`); });
 };

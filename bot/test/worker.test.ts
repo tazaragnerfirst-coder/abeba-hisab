@@ -46,8 +46,10 @@ test('an unknown code does not connect', async () => {
 test('the first chat with a good code becomes the owner; others are turned away', async () => {
   sent.length = 0;
   await hit(msg(1, '/start ABC123'));
-  assert.match(sent[0].text, /Connected\. 1 branch found/);
+  assert.match(sent.find((x) => x.method === 'sendMessage').text, /Connected\. 1 branch found/);
   assert.deepEqual(JSON.parse(kvStore.get('owner')!), { chat: 1, shop: 'ABC123' });
+  const btn = sent.find((x) => x.method === 'setChatMenuButton'); // this chat's own menu button, with the code
+  assert.equal(btn.menu_button.web_app.url.endsWith('?shop=ABC123'), true);
   sent.length = 0;
   await hit(msg(2, '/start ABC123'));
   assert.match(sent[0].text, /private/);
@@ -58,7 +60,7 @@ test('the owner reads today, stock and branches from the data', async () => {
   sent.length = 0;
   await hit(msg(1, '/today'));
   assert.match(sent[0].text, /Sales 200 \(1\)/);
-  assert.equal(sent[0].reply_markup.inline_keyboard[1][1].web_app.url.startsWith('https://'), true);
+  assert.equal(sent[0].reply_markup.inline_keyboard[1][1].web_app.url, 'https://tazaragnerfirst-coder.github.io/abeba-hisab/?shop=ABC123'); // the link carries the code, so the app never asks for it
   await hit(msg(1, '/stock'));
   assert.match(sent[1].text, /Rose: 1 left \(Bole 1\)/);
   await hit(msg(1, '/branches'));

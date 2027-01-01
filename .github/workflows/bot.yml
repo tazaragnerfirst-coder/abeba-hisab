@@ -40,10 +40,14 @@ jobs:
           if [ -z "$ID" ]; then npx wrangler kv namespace create STATE >/dev/null; ID=$(find); fi
           test -n "$ID"
           sed -i "s/REPLACE_WITH_KV_ID/$ID/" wrangler.toml
+      - name: Where the web app lives (same workers.dev name as the bot; the app is deployed by its own workflow)
+        run: |
+          SUB=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | python3 -c "import sys,json; print(json.load(sys.stdin)['result']['subdomain'])" || true)
+          if [ -n "$SUB" ]; then echo "APP_URL=https://abeba-app.$SUB.workers.dev/" >> "$GITHUB_ENV"; else echo "Could not read the workers.dev name: the GitHub Pages address stays."; fi
       - name: Deploy
         run: |
           printf '%s' "$BOT_TOKEN" | npx wrangler secret put BOT_TOKEN
-          npx wrangler deploy 2>&1 | tee deploy.txt
+          npx wrangler deploy ${APP_URL:+--var APP_URL:$APP_URL} 2>&1 | tee deploy.txt
           URL=$(grep -oE 'https://[A-Za-z0-9.-]+\.workers\.dev' deploy.txt | head -1)
           test -n "$URL"
           echo "WORKER_URL=$URL" >> "$GITHUB_ENV"
@@ -52,6 +56,6 @@ jobs:
           SECRET=$(printf 'abeba-bot:%s' "$BOT_TOKEN" | sha256sum | cut -c1-48)
           curl -fsS "https://api.telegram.org/bot$BOT_TOKEN/setWebhook" -d "url=$WORKER_URL" -d "secret_token=$SECRET" -d 'allowed_updates=["message","callback_query"]' -d drop_pending_updates=true
           echo
-          curl -fsS "https://api.telegram.org/bot$BOT_TOKEN/setChatMenuButton" -H 'Content-Type: application/json' -d '{"menu_button":{"type":"web_app","text":"Open app","web_app":{"url":"https://tazaragnerfirst-coder.github.io/abeba-hisab/"}}}'
+          curl -fsS "https://api.telegram.org/bot$BOT_TOKEN/setChatMenuButton" -H 'Content-Type: application/json' -d '{"menu_button":{"type":"web_app","text":"Open app","web_app":{"url":"'"${APP_URL:-https://tazaragnerfirst-coder.github.io/abeba-hisab/}"'"}}}'
           echo
           curl -fsS "https://api.telegram.org/bot$BOT_TOKEN/setMyCommands" -H 'Content-Type: application/json' -d '{"commands":[{"command":"today","description":"Today sales"},{"command":"branches","description":"Each branch today"},{"command":"stock","description":"What is out or low"},{"command":"unlink","description":"Disconnect this chat"}]}'

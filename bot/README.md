@@ -11,7 +11,7 @@ A Telegram bot for the owner: today's sales, each branch, what is out or low, al
    - `BOT_TOKEN` (from step 1)
    - `CLOUDFLARE_API_TOKEN` (step 3)
    - `CLOUDFLARE_ACCOUNT_ID` (step 2)
-5. **Deploy.** Actions > *Owner bot* > Run workflow. It checks the code, deploys, and tells Telegram where the bot lives.
+5. **Deploy.** Actions > *Web app on Cloudflare* > Run workflow (the owner app as a fast web page), then Actions > *Owner bot* > Run workflow. The bot checks the code, deploys, and tells Telegram where it lives. Both use the same three secrets.
 6. **Connect.** In Telegram open your bot and send `/start` and your shop code, for example `/start AB12CD`. The first chat that connects becomes the owner; anyone else is turned away. `/unlink` disconnects.
 
 ## Firebase
@@ -22,7 +22,7 @@ The bot signs in quietly (anonymous), like a phone. **Anonymous sign-in must be 
 
 - `/today`, `/branches`, `/stock` (or the buttons under every answer).
 - **Alerts** (switch on the keyboard): every 15 minutes it tells you about items that just ran out or got low, and when a worker hands over cash.
-- **Open app**: the owner web page (GitHub Pages) inside Telegram.
+- **Open app**: the owner web page inside Telegram. The link carries the shop code, so the app connects by itself the first time and never asks for the code (the GitHub Pages copy is the fallback).
 
 ## Good to know
 

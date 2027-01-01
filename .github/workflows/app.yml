@@ -1,0 +1,37 @@
+name: Web app on Cloudflare
+# The owner app as a web page on Cloudflare: close to Ethiopia, and the big files are kept on the phone after the first visit.
+# Uses the same repository secrets as the bot (CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID). The GitHub Pages copy stays as a backup.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['scripts/web-guard.js', '.github/workflows/app.yml', 'wrangler.app.toml', 'App.tsx', 'index.ts', 'src/**', 'config.json', 'app.config.js', 'metro.config.js', 'package.json']
+permissions:
+  contents: read
+concurrency:
+  group: cf-app
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      APP_VARIANT: owner
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the secrets are there
+        run: |
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!v}" ]; then echo "::error::Repository secret $v is missing (Settings > Secrets and variables > Actions)"; exit 1; fi
+          done
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx expo export --platform web --output-dir dist
+      - run: node scripts/web-guard.js dist/index.html
+      - name: Caching rules (the big files have new names whenever they change, so they can be kept for a year)
+        run: |
+          printf '%s\n' '/_expo/static/*' '  Cache-Control: public, max-age=31536000, immutable' '/assets/*' '  Cache-Control: public, max-age=31536000, immutable' '/' '  Cache-Control: no-cache' '/index.html' '  Cache-Control: no-cache' > dist/_headers
+      - name: Deploy
+        run: npx wrangler@4 deploy -c wrangler.app.toml 2>&1 | tee deploy.txt
