@@ -58,4 +58,9 @@ jobs:
           echo
           curl -fsS "https://api.telegram.org/bot$BOT_TOKEN/setChatMenuButton" -H 'Content-Type: application/json' -d '{"menu_button":{"type":"web_app","text":"Open app","web_app":{"url":"'"${APP_URL:-https://tazaragnerfirst-coder.github.io/abeba-hisab/}"'"}}}'
           echo
+          curl -fsS "https://api.telegram.org/bot$BOT_TOKEN/setMyName" -H 'Content-Type: application/json' -d '{"name":"Abeba Owner"}'
+          echo
+          curl -fsS "https://api.telegram.org/bot$BOT_TOKEN/setMyShortDescription" -H 'Content-Type: application/json' -d '{"short_description":"Abeba shop for the owner: today, branches, stock and alerts."}'
+          echo
+          curl -fsS "https://api.telegram.org/bot$BOT_TOKEN/setMyDescription" -H 'Content-Type: application/json' -d '{"description":"Your shop at a glance. See today\u0027s sales, each branch and what is running low, get alerts, and open the full Abeba Owner app. Tap Start to connect."}'
           curl -fsS "https://api.telegram.org/bot$BOT_TOKEN/setMyCommands" -H 'Content-Type: application/json' -d '{"commands":[{"command":"today","description":"Today sales"},{"command":"branches","description":"Each branch today"},{"command":"stock","description":"What is out or low"},{"command":"unlink","description":"Disconnect this chat"}]}'
